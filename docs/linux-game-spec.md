@@ -22,6 +22,8 @@ A free 2D browser game for learning Linux commands. Each module is a place on a 
 - Shop with characters and outfits.
 - Sound effects, music and a settings screen.
 - Progress saved in IndexedDB.
+- Installing the game as an app, and playing it without a connection.
+- Pages for search engines: a described start page, and a lesson in `/learn/` for each place, made from the texts of the stages.
 
 ### Not in version 1
 

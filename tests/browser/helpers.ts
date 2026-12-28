@@ -9,8 +9,8 @@ export async function shot(page: Page, name: string) {
   if (shots) await page.screenshot({ path: `${shots}/${test.info().project.name}-${name}.png` });
 }
 
-export async function start(page: Page, name = "Asha") {
-  await page.goto("/");
+export async function start(page: Page, name = "Asha", address = "/") {
+  await page.goto(address);
   await page.getByRole("button", { name: "Start" }).click();
   await page.getByLabel("Your name").fill(name);
   await page.getByRole("button", { name: "Enter the village" }).click();

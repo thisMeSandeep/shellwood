@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "art": "node tools/art/build.ts",
+    "pictures": "node tools/site/pictures.ts",
     "sounds": "sh tools/sounds/build.sh"
   },
   "dependencies": {

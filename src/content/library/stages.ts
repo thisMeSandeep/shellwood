@@ -278,7 +278,7 @@ export const libraryStages: Stage[] = [
       lines: [
         "`grep -r word directory` searches every file in a directory, and in all the directories inside it.",
         "Each result starts with the path of the file, then `:`, and then the line.",
-        "`-v` turns the search around: `grep -v returned loans.txt` prints the lines that do *not* contain `returned`.",
+        "`-v` turns the search around: `grep -v returned loans.txt` prints the lines that do not contain `returned`.",
       ],
       example: { command: "grep -r planet shelves", output: "shelves/stars/planets.txt:Some planets have a ring.\nshelves/stars/planets.txt:Our planet has one moon.", directory: root },
     },

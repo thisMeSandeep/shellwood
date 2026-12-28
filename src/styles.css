@@ -1,10 +1,12 @@
+/* main.tsx keeps --app-height up to date */
 :root {
+  --app-height: 100dvh;
   --ink: #3a2216;
   --paper: #f6ead0;
   --paper-shade: #e2cda2;
   --text: #38261b;
   --muted: #6f5640;
-  --orange: #c65f22;
+  --orange: #b4521b;
   --orange-dark: #7a3212;
   --teal: #2c5a62;
   --night: #17282c;
@@ -32,7 +34,7 @@ small { font-size: 0.875rem; }
 .panel { background: var(--paper); border: 0; box-shadow: 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), inset 0 -4px var(--paper-shade); }
 .button { min-height: 44px; padding: 0.45rem 1.1rem 0.6rem; border: 0; background: var(--orange); color: #fff8e8; font-weight: 700; cursor: pointer; white-space: nowrap;
   box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink), inset 0 -4px var(--orange-dark); }
-.button:hover:not(:disabled) { background: #b4521b; }
+.button:hover:not(:disabled) { background: #a34816; }
 .button:active:not(:disabled) { padding-block: 0.6rem 0.45rem; box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink), inset 0 4px var(--orange-dark); }
 .button:disabled { background: #cdb88f; color: #6a553d; box-shadow: 0 -3px #8f7a58, 0 3px #8f7a58, -3px 0 #8f7a58, 3px 0 #8f7a58; cursor: default; }
 .button.large { min-height: 52px; padding-inline: 1.5rem; font-size: 1.125rem; }
@@ -48,7 +50,16 @@ small { font-size: 0.875rem; }
 .loading { display: grid; height: 100%; place-items: center; color: var(--cream); }
 
 /* Start and create player */
-.start { position: relative; display: grid; height: var(--app-height); padding: 1.25rem; overflow: auto; place-items: center; background: url(/images/village-scene.png) 38% 62% / 2560px auto; image-rendering: pixelated; }
+.start-more { padding: 0.35rem 0.9rem; background: var(--ink); color: var(--cream); }
+.start-about { padding: 2.5rem max(1.25rem, 50% - 23rem) 3rem; background: var(--paper); border-top: 4px solid var(--ink); }
+.start-about h2 { margin: 1.6rem 0 0.6rem; font-size: 1.7rem; }
+.start-about h2:first-child { margin-top: 0; }
+.start-about p { margin-bottom: 0.7rem; }
+.start-about ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 0.9rem 1.6rem; margin: 1rem 0 1.4rem; padding: 0; list-style: none; }
+.start-about li span { display: block; color: var(--muted); }
+.start-about a { color: var(--orange-dark); font-weight: 700; }
+.start { height: var(--app-height); overflow: auto; }
+.start-scene { position: relative; display: grid; min-height: 100%; padding: 1.25rem; place-items: center; background: url(/images/village-scene.png) 38% 62% / 2560px auto; image-rendering: pixelated; }
 .start-title { display: grid; justify-items: center; gap: 0.9rem; margin-bottom: 18vh; text-align: center; }
 .start-title h1 { color: #fff3d2; font-size: clamp(3.6rem, 13vw, 8rem); line-height: 0.9; text-shadow: 0 4px var(--ink), 4px 0 var(--ink), -4px 0 var(--ink), 0 -4px var(--ink), 4px 4px var(--ink), -4px 4px var(--ink), 4px -4px var(--ink), -4px -4px var(--ink), 0 11px var(--orange-dark); }
 .start-title p { margin: 0.6rem 0 0.5rem; padding: 0.2rem 0.9rem 0.3rem; background: var(--ink); color: var(--cream); font-size: 1.2rem; }
