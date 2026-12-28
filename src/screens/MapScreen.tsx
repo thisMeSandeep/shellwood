@@ -1,13 +1,11 @@
 import { useState } from "react";
 import { Modal } from "../app/Modal.tsx";
 import { RichText } from "../app/RichText.tsx";
+import { TopBar } from "../app/TopBar.tsx";
 import { playEffect, playFootstep } from "../audio/audio.ts";
-import { credits } from "../content/credits.ts";
 import { introduction } from "../content/game.ts";
 import { navigationStages } from "../content/navigation.ts";
-import type { PlayerRecord } from "../database/saves.ts";
-import { levelFor, titleFor } from "../game/rewards.ts";
-import type { TimeOfDay } from "../game/timeOfDay.ts";
+import type { PlayerRecord, SettingsChange } from "../database/saves.ts";
 import { PlaceMap } from "../map/PlaceMap.tsx";
 import type { StageStates } from "../map/villageScene.ts";
 import { CharacterSprite } from "../sprites/CharacterSprite.tsx";
@@ -19,22 +17,22 @@ interface Props {
   from: string | null;
   next: string | null;
   onOpenStage: (id: string) => void;
-  onSettings: (settings: Partial<Pick<PlayerRecord, "musicVolume" | "effectsVolume" | "muted" | "timeOfDay">>) => void;
+  onWorld: () => void;
+  onSettings: (settings: SettingsChange) => void;
   onReset: () => void;
 }
 
 const firstStage = navigationStages[0].id;
 const stateText = { locked: "Locked", current: "Next", completed: "Completed" };
 
-export function MapScreen({ player, states, intro, from, next, onOpenStage, onSettings, onReset }: Props) {
+export function MapScreen({ player, states, intro, from, next, onOpenStage, onWorld, onSettings, onReset }: Props) {
   const [introLine, setIntroLine] = useState(intro ? 0 : -1);
   const [here, setHere] = useState(from);
   const [walk, setWalk] = useState<{ id: string; open: boolean } | null>(
     next ? { id: next, open: false } : !intro && !from ? { id: firstStage, open: false } : null,
   );
-  const [open, setOpen] = useState<"stages" | "settings" | null>(null);
+  const [listOpen, setListOpen] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const choose = (id: string) => {
     if (walk || introLine >= 0) return;
@@ -56,7 +54,6 @@ export function MapScreen({ player, states, intro, from, next, onOpenStage, onSe
 
   const target = navigationStages.find((s) => s.id === (walk?.id ?? here)) ?? navigationStages[0];
   const finished = navigationStages.every((s) => states[s.id].state === "completed");
-  const muteLabel = player.muted ? "Turn sound on" : "Turn sound off";
 
   const stageList = (
     <ol className="stage-list">
@@ -82,20 +79,10 @@ export function MapScreen({ player, states, intro, from, next, onOpenStage, onSe
         : <PlaceMap stageStates={states} characterId={player.characterId} startStageId={from} walkToStageId={walk?.id ?? null}
             timeOfDay={player.timeOfDay} onStageClick={choose} onWalkFinished={arrive} onStep={playFootstep} onFail={() => setMapFailed(true)} />}
 
-      <header className="top-bar">
-        <div className="panel badge">
-          <span className="face"><CharacterSprite id={player.characterId} scale={2} /></span>
-          <span><strong>{player.name}</strong><small>Level {levelFor(player.points)} · {titleFor(player.points)}</small></span>
-        </div>
-        <div className="panel badge counts">
-          <span><i className="icon star" aria-hidden="true" />{player.points}<span className="hidden-text"> points</span></span>
-          <span><i className="icon coin" aria-hidden="true" />{player.coins}<span className="hidden-text"> coins</span></span>
-        </div>
-        <nav>
-          <button className="button" onClick={() => setOpen("stages")}>Stages</button>
-          <button className="button" onClick={() => { setConfirmReset(false); setOpen("settings"); }}>Settings</button>
-        </nav>
-      </header>
+      <TopBar player={player} onSettings={onSettings} onReset={onReset}>
+        <button className="button" onClick={() => { playEffect("click"); onWorld(); }}>World map</button>
+        <button className="button" onClick={() => setListOpen(true)}>Stages</button>
+      </TopBar>
 
       {introLine >= 0 ? (
         <section className="panel dialogue map-dialogue" aria-live="polite">
@@ -123,27 +110,7 @@ export function MapScreen({ player, states, intro, from, next, onOpenStage, onSe
         </section>
       )}
 
-      {open === "stages" && <Modal title="Stages in the Village" onClose={() => setOpen(null)}>{stageList}</Modal>}
-      {open === "settings" && (
-        <Modal title="Settings" onClose={() => setOpen(null)}>
-          <label className="field">Music<input type="range" min="0" max="1" step="0.05" value={player.musicVolume} onChange={(e) => onSettings({ musicVolume: Number(e.target.value) })} /></label>
-          <label className="field">Effects<input type="range" min="0" max="1" step="0.05" value={player.effectsVolume} onChange={(e) => onSettings({ effectsVolume: Number(e.target.value) })} onPointerUp={() => playEffect("coin")} /></label>
-          <button className="button plain" onClick={() => onSettings({ muted: !player.muted })}>{muteLabel}</button>
-          <fieldset className="times">
-            <legend>Time of day on the map</legend>
-            {(["automatic", "day", "night"] as TimeOfDay[]).map((t) => (
-              <label key={t}><input type="radio" name="time" checked={player.timeOfDay === t} onChange={() => onSettings({ timeOfDay: t })} />{t[0].toUpperCase() + t.slice(1)}</label>
-            ))}
-          </fieldset>
-          <details>
-            <summary>Credits</summary>
-            <ul>{credits.map((c) => <li key={c.what}><strong>{c.what}:</strong> {c.who}</li>)}</ul>
-          </details>
-          {confirmReset
-            ? <div className="confirm" role="alert"><p>This deletes {player.name}, all stars and all coins.</p><button className="button danger" onClick={onReset}>Delete my progress</button><button className="button plain" onClick={() => setConfirmReset(false)}>Keep playing</button></div>
-            : <button className="button plain" onClick={() => setConfirmReset(true)}>Reset progress</button>}
-        </Modal>
-      )}
+      {listOpen && <Modal title="Stages in the Village" onClose={() => setListOpen(false)}>{stageList}</Modal>}
     </main>
   );
 }

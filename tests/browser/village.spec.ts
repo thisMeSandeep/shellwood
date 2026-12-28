@@ -64,6 +64,7 @@ test("a new player finishes the village, and progress survives a refresh", async
     await expect(page.locator(".speech")).toContainText(plain(stage.task.description));
     for (const command of stage.task.solution) await type(page, command);
     await expect(page.getByText("Task complete")).toBeVisible();
+    await expect(page.locator(".scene-world")).toHaveAttribute("data-walking", "false");
     await shot(page, `3${i}-task`);
     await page.getByRole("button", { name: /Go to the quiz|Finish/ }).click();
 
@@ -83,12 +84,22 @@ test("a new player finishes the village, and progress survives a refresh", async
     await page.getByRole("button", { name: "Back to the village" }).click();
   }
 
-  // One wrong answer: 10 points and 5 coins less than a perfect village
+  // The world map opens after the final stage. One wrong answer: 10 points and 5 coins less than a perfect village
+  await expect(page.getByText("The village is safe, Asha.")).toBeVisible();
+  await expect(page.locator(".badge").first()).toContainText("Traveller");
+  await expect.poll(() => page.locator(".world img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(480);
+  await shot(page, "59-world");
   await expect(page.locator(".counts")).toContainText("590");
   await expect(page.locator(".counts")).toContainText("255");
   await page.reload();
   await page.getByRole("button", { name: "Continue as Asha" }).click();
   await expect(page.locator(".counts")).toContainText("590");
+  await expect(page.getByText("5 of 5 stages complete")).toBeVisible();
+  await page.getByRole("button", { name: "Castle: Permissions" }).click();
+  await expect(page.getByText("People cannot open the rooms they need.")).toBeVisible();
+  await page.getByRole("button", { name: "Village", exact: true }).click();
+  await page.getByRole("button", { name: "Enter", exact: true }).click();
+  await expect(page.locator("canvas")).toBeVisible();
   await page.getByRole("button", { name: "Stages" }).click();
   await expect(page.getByText("Completed, 3 of 3 stars")).toHaveCount(4);
   await shot(page, "60-stages");
@@ -119,6 +130,57 @@ test("a stage can be reached and played with the keyboard only", async ({ page }
   await page.keyboard.type("pwd");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Go to the task" })).toBeFocused();
+});
+
+test("cd walks the character to the directory's place", async ({ page }) => {
+  await start(page);
+  await page.getByRole("button", { name: "Skip" }).click();
+  // Save three finished stages, so the fourth is open
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open("shellwood");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const write = open.result.transaction("progress", "readwrite");
+      for (const stageId of ["nav-pwd", "nav-ls", "nav-cd"]) write.objectStore("progress").put({ stageId, stars: 1, paidRewards: ["task"] });
+      write.oncomplete = () => resolve();
+    };
+  }));
+  await page.reload();
+  await page.getByRole("button", { name: "Continue as Asha" }).click();
+  await page.getByRole("button", { name: "Enter", exact: true }).click();
+  await page.getByRole("button", { name: "Stages" }).click();
+  await page.getByRole("button", { name: /The way back/ }).click();
+  for (let n = 0; n < 4; n++) await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Try it" }).click();
+
+  const scene = page.locator(".scene-world");
+  const arrivesAt = async (label: string) => {
+    await expect(scene).toHaveAttribute("data-place", label);
+    await expect(scene).toHaveAttribute("data-walking", "false", { timeout: 6000 });
+  };
+  await arrivesAt("market");
+  await type(page, "cd ..");
+  await expect(scene).toHaveAttribute("data-walking", "true");
+  await page.waitForTimeout(700);
+  await shot(page, "70-walking");
+  await arrivesAt("village");
+  await shot(page, "71-arrived");
+  await type(page, "cd well");
+  await arrivesAt("well");
+  await shot(page, "72-well");
+  await type(page, "cd nowhere");
+  await arrivesAt("well");
+  await type(page, "cd");
+  await arrivesAt("~");
+  await type(page, "cd /");
+  await arrivesAt("/");
+
+  await type(page, "sleep 30");
+  await expect(page.getByRole("button", { name: /Stop/ })).toBeVisible();
+  await page.keyboard.press("Control+c");
+  await expect(page.getByText("Command stopped.")).toBeVisible();
+  await page.getByRole("button", { name: "Reset files" }).click();
+  await arrivesAt("market");
 });
 
 test("opening and closing the map many times works", async ({ page }) => {

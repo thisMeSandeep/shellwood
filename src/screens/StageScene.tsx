@@ -1,33 +1,134 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { playFootstep } from "../audio/audio.ts";
 import { MAP_HEIGHT, MAP_WIDTH } from "../content/villageLayout.ts";
+import { type DirectoryPlace, placeOf, villagePath } from "../content/villagePlaces.ts";
 import type { Point } from "../map/path.ts";
-import { CharacterSprite } from "../sprites/CharacterSprite.tsx";
+import { CharacterSprite, type Row } from "../sprites/CharacterSprite.tsx";
 
-/** The guide and the player, standing at the stage's own place in the village. */
-export function StageScene({ position, characterId, happy, children }: { position: Point; characterId: string; happy: boolean; children: ReactNode }) {
+interface Props {
+  directory: string; // the character stands here, and walks when it changes
+  visit: string; // a new value moves the character at once, without walking
+  showNames: boolean;
+  characterId: string;
+  happy: boolean;
+  children: ReactNode;
+}
+
+interface Pose {
+  index: number;
+  lift: number;
+  mira: Point;
+  walking: boolean;
+  row: Row;
+  miraRow: Row;
+  frame: number;
+}
+
+const MIRA_GAP = 36;
+
+function pointAt(index: number, lift = 0): Point {
+  const last = villagePath.length - 1;
+  const i = Math.min(last, Math.floor(index)), a = villagePath[i], b = villagePath[Math.min(last, i + 1)], t = Math.min(1, index - i);
+  // Past the end of the path, the line simply continues to the right
+  return { x: a.x + (b.x - a.x) * t + Math.max(0, index - last) * 2, y: a.y + (b.y - a.y) * t - lift };
+}
+
+function standing(place: DirectoryPlace): Pose {
+  const p = pointAt(place.index, place.lift);
+  return { index: place.index, lift: place.lift, mira: { x: p.x + MIRA_GAP, y: p.y }, walking: false, row: 2, miraRow: 3, frame: 0 };
+}
+
+const rowFor = (dx: number, dy: number): Row => (Math.abs(dx) > Math.abs(dy) * 0.8 ? (dx > 0 ? 2 : 3) : dy > 0 ? 0 : 1);
+const toward = (value: number, target: number, step: number) => (value < target ? Math.min(target, value + step) : Math.max(target, value - step));
+
+/** The guide and the player in the village. Changing directory in the terminal walks them to its place. */
+export function StageScene({ directory, visit, showNames, characterId, happy, children }: Props) {
   const picture = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
+  const place = placeOf(directory);
+  const [pose, setPose] = useState(() => standing(place));
+  const [visited, setVisited] = useState<DirectoryPlace[]>([place]);
+  const live = useRef(pose);
+  const lastVisit = useRef(visit);
+
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height }));
     observer.observe(picture.current!);
     return () => observer.disconnect();
   }, []);
+
+  useLayoutEffect(() => {
+    const show = (next: Pose) => { live.current = next; setPose(next); };
+    const jump = visit !== lastVisit.current || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setVisited((old) => (visit !== lastVisit.current ? [place] : old.includes(place) ? old : [...old, place]));
+    lastVisit.current = visit;
+    if (jump) return show(standing(place));
+    if (live.current.index === place.index && live.current.lift === place.lift && !live.current.walking) return;
+
+    // Long walks are faster, so the player never waits more than about 2 seconds
+    const speed = Math.max(60, Math.abs(place.index - live.current.index) / 2);
+    let request = 0, before = performance.now(), walked = 0, stepped = 0;
+    const tick = (now: number) => {
+      const seconds = Math.min(0.1, (now - before) / 1000);
+      before = now;
+      walked += seconds;
+      const old = live.current;
+      const step = speed * seconds;
+      let { index, lift } = old;
+      if (index !== place.index && lift > 0) lift = toward(lift, 0, step * 2);
+      else if (index !== place.index) index = toward(index, place.index, step);
+      else lift = toward(lift, place.lift, step * 1.4);
+      const arrived = index === place.index && lift === place.lift;
+
+      const from = pointAt(old.index, old.lift), to = pointAt(index, lift);
+      const goal = arrived || index === place.index ? { x: to.x + MIRA_GAP, y: to.y } : pointAt(index + 19);
+      const dx = goal.x - old.mira.x, dy = goal.y - old.mira.y, distance = Math.hypot(dx, dy);
+      const reach = Math.min(distance, step * 3.2);
+      const mira = distance < 0.5 ? goal : { x: old.mira.x + (dx / distance) * reach, y: old.mira.y + (dy / distance) * reach };
+      if (arrived && distance < 0.5) return show(standing(place));
+
+      const frame = Math.floor(walked * 8) % 4;
+      if (frame % 2 && frame !== stepped) playFootstep();
+      stepped = frame;
+      show({
+        index, lift, mira, walking: true, frame,
+        row: arrived ? 2 : to.x === from.x && to.y === from.y ? old.row : rowFor(to.x - from.x, to.y - from.y),
+        miraRow: distance < 0.5 ? 3 : rowFor(dx, dy),
+      });
+      request = requestAnimationFrame(tick);
+    };
+    request = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(request);
+  }, [place, visit]);
+
   const scale = size.width > 1000 ? Math.max(3, Math.ceil(size.width / MAP_WIDTH)) : 2;
-  const wide = size.width > 760;
   const viewWidth = size.width / scale, viewHeight = size.height / scale;
-  const clamp = (value: number, max: number) => Math.round(Math.max(0, Math.min(max, value)));
-  const cameraX = clamp(position.x + 20 - viewWidth * (wide ? 0.24 : 0.5), MAP_WIDTH - viewWidth);
-  const cameraY = clamp(position.y + 16 - viewHeight, MAP_HEIGHT - viewHeight);
-  const x = (position.x - cameraX) * scale, y = (position.y - cameraY) * scale;
-  const person = (offset: number) => ({ left: x + offset * scale, top: y });
+  const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value));
+  const cameraFor = (p: Point) => ({
+    x: clamp(p.x + 20 - viewWidth * (size.width > 760 ? 0.24 : 0.5), MAP_WIDTH - viewWidth),
+    y: clamp(p.y + 24 - viewHeight, MAP_HEIGHT - viewHeight),
+  });
+  const player = pointAt(pose.index, pose.lift);
+  const camera = cameraFor(player);
+  const goal = pointAt(place.index, place.lift);
+  const moving = pose.walking || pose.index !== place.index || pose.lift !== place.lift;
+  const speechLeft = goal.x - cameraFor(goal).x > viewWidth / 2;
+  const put = (p: Point) => ({ left: Math.round(p.x * scale), top: Math.round((p.y + 2) * scale), zIndex: Math.round(p.y) });
+
   return (
-    <div className={`scene ${x > size.width / 2 ? "speech-left" : "speech-right"}`}>
-      <div ref={picture} className="scene-picture" aria-hidden="true" style={{
-        backgroundSize: `${MAP_WIDTH * scale}px ${MAP_HEIGHT * scale}px`,
-        backgroundPosition: `${-cameraX * scale}px ${-cameraY * scale}px`,
-      }}>
-        <div className="person" style={person(-6)}><CharacterSprite id={characterId} scale={scale} row={2} happy={happy} /></div>
-        <div className="person" style={person(34)}><CharacterSprite id="mira" scale={scale} row={3} /></div>
+    <div className={`scene ${speechLeft ? "speech-left" : "speech-right"}`}>
+      <div ref={picture} className="scene-picture" aria-hidden="true">
+        <div className="scene-world" data-place={place.label} data-walking={moving} style={{
+          width: MAP_WIDTH * scale, height: MAP_HEIGHT * scale,
+          transform: `translate3d(${-Math.round(camera.x * scale)}px, ${-Math.round(camera.y * scale)}px, 0)`,
+        }}>
+          {showNames && visited.map((v) => {
+            const p = pointAt(v.index, v.lift);
+            return <span key={v.label} className={`place-name ${v === place && !moving ? "here" : ""}`} style={{ left: p.x * scale, top: (p.y + 6) * scale }}>{v.label}</span>;
+          })}
+          <div className="person" style={put(player)}><CharacterSprite id={characterId} scale={scale} row={pose.row} frame={pose.frame} happy={happy && !moving} /></div>
+          <div className="person" style={put(pose.mira)}><CharacterSprite id="mira" scale={scale} row={pose.miraRow} frame={pose.frame} /></div>
+        </div>
       </div>
       {children}
     </div>

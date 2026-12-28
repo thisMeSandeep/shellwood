@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/browser",
   fullyParallel: true,
-  workers: 4,
+  workers: 6,
   timeout: 60_000,
   outputDir: "node_modules/.cache/playwright",
   use: { baseURL: "http://localhost:4188", channel: "chrome", trace: "off", actionTimeout: 8_000 },

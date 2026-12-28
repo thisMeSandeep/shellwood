@@ -25,7 +25,7 @@ A free 2D browser game for learning Linux commands. Each module is a place on a 
 
 - Backend, accounts, analytics or leaderboard
 - Free walking with arrow keys
-- A game world that changes when commands run
+- A game world that changes when commands run, except that `cd` moves the character (section 4)
 - Hair, face or hat customisation
 - Export and import of the save data
 - Real Linux emulation
@@ -100,7 +100,7 @@ The world map, place map and shop show a top bar with name, level, points, coins
 - Scale the map by a whole number: the smallest number, 2 or higher, that covers the whole map area. At scale 2 the map is 2560 × 1600 screen pixels.
 - The camera keeps the character in the centre and moves smoothly. It stops at the map edges, so the player never sees outside the map.
 - The player can drag the map to look around. The camera returns to the character when it starts walking.
-- The world map is one image that fits the screen. It has no moving camera.
+- The world map is one image that fits the screen, built with HTML instead of PixiJS. Each place is a button. On small screens the map scrolls. It has no moving camera.
 
 ### Map layers, from back to front
 
@@ -177,6 +177,7 @@ learn -> practise -> task -> quiz -> result
 | Result | Shows stars, points and coins earned, then returns to the place map. |
 
 - The upper part of the screen shows a 2D scene with the guide and dialogue box. The lower part shows the terminal.
+- When the current directory changes, the character and Mira walk to that directory's place in the scene. Its name appears on the ground after it has been visited, so names are not given away. Stage 1 shows no names. The places are listed in `src/content/villagePlaces.ts`.
 - The filesystem is recreated at the start of practise and at the start of the task.
 - A **Reset** button recreates the filesystem during a step. It has no penalty.
 - The final stage of a place has no practise step and no quiz.
@@ -341,7 +342,7 @@ Save the best star result.
 
 - Each reward item is paid **once per stage**. Save the ids of paid items, such as `task`, `noHints` and `quiz:q1`.
 - On replay, pay only the items not earned before. A player can therefore recover missed coins but cannot repeat a stage for unlimited coins.
-- Level = `floor(points / 300) + 1`.
+- Level = `floor(points / 250) + 1`.
 - Each level has a title, shown beside the player's name:
 
 | Levels | Title |
@@ -352,7 +353,7 @@ Save the best star result.
 | 10 to 14 | Pathfinder |
 | 15 and above | Master Explorer |
 
-- A perfect Village gives 600 points, which is level 3 (Traveller).
+- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title.
 - Show a short message with sound when the title changes.
 - Points never decrease. Coins decrease only through the shop.
 
@@ -421,6 +422,8 @@ All stages use these files unless stated otherwise:
 /home/player/village/market/bread.txt
 /home/player/village/well/bucket.txt
 ```
+
+The full list of modules and commands is in `docs/content.md`.
 
 Mira says one story line at the start of each stage, before the Learn lines:
 

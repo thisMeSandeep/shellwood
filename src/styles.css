@@ -112,6 +112,21 @@ input[type="range"], input[type="radio"] { accent-color: var(--orange); }
 .stage-icon.locked { background-image: url(/images/stage-locked.png); }
 .stage-state { font-size: 0.9375rem; }
 
+/* World map */
+.world-screen { position: relative; height: var(--app-height); background: #2b6776; }
+.world-scroll { display: grid; height: 100%; overflow: auto; place-items: safe center; }
+.world { position: relative; image-rendering: pixelated; }
+.world img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.world-place { position: absolute; display: grid; justify-items: center; padding: 0; border: 0; background: none; transform: translateX(-50%); cursor: pointer; }
+.world-label { display: grid; justify-items: center; padding: 0.1rem 0.6rem 0.25rem; background: var(--ink); color: var(--cream); font-size: 0.9375rem; line-height: 1.3; }
+.world-label small { display: flex; align-items: center; gap: 0.25rem; color: #d9c6a4; }
+.world-place:hover .world-label { background: #5a3725; }
+.world-place[aria-pressed="true"] .world-label { background: var(--lamp); color: var(--ink); }
+.world-place[aria-pressed="true"] small { color: var(--ink); }
+.world-place.open .world-label { box-shadow: 0 0 0 3px var(--ink); }
+.icon.lock { width: 16px; height: 18px; background-image: url(/images/lock.png); }
+.world-player { position: absolute; transform: translate(-50%, -100%); pointer-events: none; line-height: 0; }
+
 /* Stage */
 .stage { display: grid; grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); height: var(--app-height); background: var(--night); }
 .stage-bar { display: flex; align-items: center; gap: 1.1rem; padding: 0.55rem 1rem 0.7rem; background: var(--ink); color: var(--cream); }
@@ -123,7 +138,10 @@ input[type="range"], input[type="radio"] { accent-color: var(--orange); }
 .stage-bar li.done::before { content: "✓ "; }
 .stage-bar li[aria-current] { background: var(--lamp); color: var(--ink); font-weight: 700; }
 .scene { position: relative; overflow: hidden; }
-.scene-picture { position: absolute; inset: 0; background-image: url(/images/village-scene.png); image-rendering: pixelated; }
+.scene-picture { position: absolute; inset: 0; overflow: hidden; }
+.scene-world { position: absolute; top: 0; left: 0; background: url(/images/village-scene.png) 0 0 / 100% 100%; image-rendering: pixelated; will-change: transform; }
+.place-name { position: absolute; padding: 0 0.5rem 0.1rem; background: var(--ink); color: var(--cream); font: 600 0.875rem/1.4 var(--mono); transform: translateX(-50%); }
+.place-name.here { background: var(--lamp); color: var(--ink); }
 .person { position: absolute; transform: translate(-50%, -100%); line-height: 0; }
 .speech { position: absolute; top: 50%; width: min(33rem, 52%); max-height: calc(100% - 24px); overflow: auto; transform: translateY(-50%); font-size: 1.125rem; }
 .speech-right .speech { right: clamp(20px, 7vw, 130px); }
@@ -186,7 +204,7 @@ input[type="range"], input[type="radio"] { accent-color: var(--orange); }
   .stage-bar ol { order: 5; width: 100%; margin: 0; }
   .stage-bar li { padding-inline: 0.4rem; }
   .scene { display: flex; flex-direction: column; overflow: visible; }
-  .scene-picture { position: relative; inset: auto; height: 124px; overflow: hidden; }
+  .scene-picture { position: relative; inset: auto; height: 144px; }
   .speech { position: static; width: auto; max-height: 42vh; margin: 4px; transform: none; font-size: 1.0625rem; }
   .stage-card { gap: 0.8rem; }
   .stage-card h2 { font-size: 1.25rem; }

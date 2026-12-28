@@ -62,8 +62,9 @@ export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
     else if (event.key === "ArrowDown") { event.preventDefault(); browse(1); }
     else if (event.key === "Tab" && !event.shiftKey && line) { event.preventDefault(); void finishWord(); }
     else if (event.ctrlKey && event.key.toLowerCase() === "l") { event.preventDefault(); setEntries([]); }
-    else if (event.ctrlKey && event.key.toLowerCase() === "c" && !busy) {
+    else if (event.ctrlKey && event.key.toLowerCase() === "c" && !getSelection()?.toString()) {
       event.preventDefault();
+      if (busy) return shell.cancel();
       setEntries((old) => [...old, { prompt, command: `${line}^C`, stdout: "", stderr: "" }]);
       setLine("");
     }
@@ -92,7 +93,7 @@ export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
           <label className="prompt" htmlFor="command">{prompt}</label>
           <input id="command" ref={input} value={line} readOnly={busy} aria-label="Command" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
             enterKeyHint="go" onKeyDown={keyDown} onChange={(event) => setLine(event.target.value)} />
-          {busy && <button type="button" className="button small" onClick={shell.cancel}>Stop</button>}
+          {busy && <button type="button" className="button small" onClick={shell.cancel}>Stop (Ctrl+C)</button>}
         </form>
       </div>
       <div className="phone-keys">

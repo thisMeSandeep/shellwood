@@ -14,6 +14,8 @@ export interface PlayerRecord {
   timeOfDay: TimeOfDay;
 }
 
+export type SettingsChange = Partial<Pick<PlayerRecord, "musicVolume" | "effectsVolume" | "muted" | "timeOfDay">>;
+
 export interface ProgressRecord {
   stageId: string;
   stars: Stars;
@@ -39,7 +41,7 @@ export async function savePlayer(player: PlayerRecord): Promise<void> {
   await database.player.put(player);
 }
 
-export async function saveSettings(settings: Partial<Pick<PlayerRecord, "musicVolume" | "effectsVolume" | "muted" | "timeOfDay">>): Promise<void> {
+export async function saveSettings(settings: SettingsChange): Promise<void> {
   await database.player.update("player", settings);
 }
 

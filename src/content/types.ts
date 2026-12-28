@@ -15,6 +15,7 @@ export interface Stage {
   task: {
     startDirectory: string;
     description: string;
+    discovery?: string; // what Mira says about the thing the player found
     hints: string[];
     checks: Check[];
     solution: string[]; // used by the automated test

@@ -231,6 +231,7 @@ export const navigationStages: Stage[] = [
     task: {
       startDirectory: "/home/player/village/market",
       description: "Find the hidden letter. Move into the directory that contains it, then make its name appear.",
+      discovery: "Mira opens the letter and reads: \"To the explorer: thank you for coming. The Workshop is in trouble. Please hurry.\"",
       hints: ["The hall is inside `village`. Look for another directory inside it.", "Go to `../hall/archive`, then list hidden names."],
       checks: [
         { type: "currentDirectory", path: "/home/player/village/hall/archive" },

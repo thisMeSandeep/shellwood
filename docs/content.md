@@ -1,0 +1,170 @@
+# Shellwood: Modules and Commands
+
+This is the full list of what the game teaches: 7 modules, 45 stages. Each module is one place on the world map. Each stage teaches one idea and uses only commands that were taught earlier.
+
+| # | Place | Module | Stages | Commands | Status |
+|---|---|---|---|---|---|
+| 1 | Village | Navigation | 5 | `pwd` `ls` `cd` | **Built** |
+| 2 | Workshop | File System | 7 | `mkdir` `touch` `cp` `mv` `rm` `rmdir` and `*` | Next |
+| 3 | Library | Reading and Searching | 7 | `cat` `head` `tail` `grep` `find` `man` | Planned |
+| 4 | Factory | Pipes and Text | 8 | `echo` `>` `>>` `\|` `wc` `sort` `uniq` `cut` | Planned |
+| 5 | Castle | Permissions | 6 | `ls -l` `chmod` `whoami` `groups` `chown` `sudo` | Planned |
+| 6 | Power Station | Processes | 6 | `ps` `top` `&` `jobs` `fg` `bg` `kill` | Planned |
+| 7 | Harbour | Networking | 6 | `hostname` `ip` `ping` `curl` `ssh` `scp` | Planned |
+
+**Shell support** says whether the simulated shell (`just-bash` 3.6.5) can already run the commands:
+
+- **Ready:** the real command works. Every command in modules 1 to 4 was run and checked, except `man`, which the game adds itself.
+- **Simulate:** we must write a small version of the command.
+
+The last stage of each module is a final task. It teaches nothing new, has no practise step and no quiz, and needs several commands together.
+
+---
+
+## 1. Village: Navigation
+
+**Problem:** A letter is lost, and the explorer must learn to find the way around.
+**After this module the player can** say where they are, see what is there, and move anywhere.
+**Shell support:** Ready
+
+| Stage | Commands | What the player learns | Task |
+|---|---|---|---|
+| 1. Where am I? | `pwd` | Directories and paths | Show the full path of an unknown directory |
+| 2. Look around | `ls`, `ls -a` | Listing, hidden names, options, `~`, `.` and `..` | Make a hidden map appear |
+| 3. Start walking | `cd name`, `cd a/b` | Moving down, joining names with `/` | Go to the market |
+| 4. The way back | `cd ..`, `cd ../name`, `cd` | Parent directory, going home | Go from the market to the well |
+| 5. The lost letter | Final task | | Find the hidden letter in the village hall |
+
+---
+
+## 2. Workshop: File System
+
+**Problem:** The workshop's files are in the wrong places.
+**After this module the player can** create, copy, move, rename and delete files and directories.
+**Shell support:** Ready
+
+| Stage | Commands | What the player learns | Task |
+|---|---|---|---|
+| 1. Build a shelf | `mkdir name`, `mkdir a b`, `mkdir -p a/b/c` | Creating directories, and several levels at once | Make shelves for the tools |
+| 2. Blank labels | `touch name`, `touch a b` | Creating empty files. File endings are only part of the name. | Make a label file for each shelf |
+| 3. Make a copy | `cp file copy`, `cp file directory/`, `cp -r directory copy` | Source first, then destination. Directories need `-r`. | Copy a plan, then a whole toolbox |
+| 4. Move and rename | `mv file directory/`, `mv old new` | One command does both jobs | Put a tool in the right place and correct a wrong name |
+| 5. Clear the floor | `rm file`, `rmdir directory`, `rm -r directory` | Deleting is permanent: there is no recycle bin | Remove the rubbish and keep the good files |
+| 6. Many at once | `*.txt`, `name*` with `ls`, `cp`, `mv`, `rm` | The shell replaces `*` with matching names. Run `ls` with a pattern before `rm`. | Move every plan with one command |
+| 7. The tidy workshop | Final task | | Put a messy workshop in order |
+
+---
+
+## 3. Library: Reading and Searching
+
+**Problem:** Important information is hidden in many books.
+**After this module the player can** read files, search inside them, find files by name, and look up help.
+**Shell support:** Ready. `man` is added by the game and shows the same text as `--help`.
+
+| Stage | Commands | What the player learns | Task |
+|---|---|---|---|
+| 1. Open a book | `cat file`, `cat a b` | Printing one or more files | Read a note to learn where to go next |
+| 2. First and last pages | `head file`, `tail file`, `-n 3` | Reading part of a long file. The default is 10 lines. | Read the last 3 lines of a visitor list |
+| 3. Find the words | `grep word file`, `grep -i`, `grep -n` | Searching in a file, ignoring capital letters, line numbers | Find the line that names the key |
+| 4. Search every shelf | `grep -r word directory`, `grep -v word file` | Searching a whole directory, and showing lines that do *not* match | Find which book mentions the secret room |
+| 5. Find the book | `find . -name "name"`, `find . -name "*.txt"`, `-type f`, `-type d` | Finding files by name. `find` looks at names, `grep` looks at contents. | Find a book on the wrong shelf |
+| 6. Ask for help | `man command`, `command --help` | Looking up an option instead of remembering it | Find an unknown option and use it |
+| 7. The missing page | Final task | | Follow clues through several books |
+
+---
+
+## 4. Factory: Pipes and Text
+
+**Problem:** The machines must be connected to sort the goods.
+**After this module the player can** save output to files and join small commands to answer a question.
+**Shell support:** Ready
+
+| Stage | Commands | What the player learns | Task |
+|---|---|---|---|
+| 1. Fill the boxes | `echo text`, `>`, `>>` | Saving output. `>` replaces the file, `>>` adds to the end. | Write a label, then add a second line |
+| 2. Connect the machines | `command \| command` | The output of one command becomes the input of the next | Join `cat` and `grep` |
+| 3. Count the goods | `wc file`, `wc -l`, `wc -w` | Counting lines and words | Count the orders for apples |
+| 4. Put them in order | `sort`, `sort -r`, `sort -n` | Sorting by letter, in reverse, and by number. Without `-n`, 10 comes before 9. | Sort boxes by weight |
+| 5. Remove the doubles | `sort \| uniq`, `uniq -c` | `uniq` only joins lines that are next to each other, so sort first | Count how many there are of each fruit |
+| 6. Take one column | `cut -d , -f 2` | Taking one part of each line | List only the names from an order file |
+| 7. Catch the errors | `2> file` | Normal output and errors are separate | Save the errors from a broken machine |
+| 8. The best seller | Final task | | Find the most ordered item with one line of joined commands |
+
+---
+
+## 5. Castle: Permissions
+
+**Problem:** People cannot open the rooms they need.
+**After this module the player can** read permissions, change them safely, and explain what `sudo` does.
+**Shell support:** Partly ready. `chmod` runs, and `chmod +x` really makes a script run. But `ls -l` always shows the same permissions, and files stay readable after `chmod 000`. `groups`, `chown` and `sudo` do not exist. We must simulate owners and permissions.
+
+| Stage | Commands | What the player learns | Task |
+|---|---|---|---|
+| 1. Read the lock | `ls -l` | What `-rw-r--r--` means: read, write, run, for the user, the group and others | Find the file that everyone can change |
+| 2. Give the key | `chmod +x file`, `./file` | Making a script runnable, and running it | Start the gate script |
+| 3. Choose who enters | `chmod u+w`, `chmod g-w`, `chmod o-r` | Changing permission for one kind of person | Make a letter private |
+| 4. Locks by number | `chmod 644`, `chmod 755`, `chmod 600` | Read is 4, write is 2, run is 1 | Set the correct number on three files |
+| 5. Who owns it? | `whoami`, `groups`, `sudo command`, `sudo chown user file` | Users, groups, owners. `sudo` runs one command with full power, so use it with care. | Give a room back to its owner |
+| 6. Open the castle | Final task | | Repair the permissions so that each person can enter only their own room |
+
+---
+
+## 6. Power Station: Processes
+
+**Problem:** Some machines will not stop.
+**After this module the player can** see what is running, use the background, and stop a program.
+**Shell support:** Simulate. `ps`, `top` and `jobs` do not work. The game needs a small list of pretend processes that these commands read and change.
+
+| Stage | Commands | What the player learns | Task |
+|---|---|---|---|
+| 1. What is running? | `ps`, `ps aux` | A process is a running program. Each has a number, the PID. | Find the PID of the water pump |
+| 2. Watch the power | `top`, `q` to leave | Which process uses the most processor time and memory | Name the machine that uses too much power |
+| 3. Stop it now | `Ctrl+C` | Stopping the program in front of you | Stop a machine that never ends |
+| 4. Work in the background | `command &`, `jobs`, `Ctrl+Z`, `fg`, `bg` | Running something while you keep working | Start a slow machine and still use the terminal |
+| 5. Send a stop signal | `kill PID`, `kill -9 PID` | `kill` asks politely. `-9` forces the program to stop, so use it last. | Stop a machine that ignores a polite request |
+| 6. The runaway machine | Final task | | Find and stop the right process without stopping the lights |
+
+---
+
+## 7. Harbour: Networking
+
+**Problem:** Ships cannot contact other harbours.
+**After this module the player can** check a connection, download a file, and work on another computer.
+**Shell support:** Simulate. Only `hostname` exists. All addresses and computers are pretend, and the game never contacts a real server.
+
+| Stage | Commands | What the player learns | Task |
+|---|---|---|---|
+| 1. Name and address | `hostname`, `ip addr` | Every computer on a network has a name and an address | Find this harbour's address |
+| 2. Can you hear me? | `ping -c 3 name` | Checking whether another computer answers | Find the harbour that does not answer |
+| 3. Fetch a message | `curl address`, `curl -o file address` | Getting something from a server, and saving it | Download the weather report |
+| 4. Visit another harbour | `ssh user@name`, `exit` | Working on another computer. The prompt shows which computer you are on. | Read a file on the lighthouse computer |
+| 5. Send the cargo | `scp file user@name:path`, `scp user@name:file .` | Copying files between computers, in both directions | Send the ship list to the next harbour |
+| 6. Reconnect the harbours | Final task | | Find the broken connection, repair its file and confirm that it answers |
+
+---
+
+## Small helpers
+
+These do not have their own stage. Mira mentions each one once, when it first becomes useful.
+
+| Helper | What it does | Mentioned in |
+|---|---|---|
+| `Tab` | Finishes a file or directory name | Village, stage 3 |
+| Up and Down arrows | Bring back earlier commands | Village, stage 4 |
+| `clear` or `Ctrl+L` | Clears the terminal | Workshop, stage 1 |
+| `cd -` | Goes back to the previous directory | Workshop, stage 4 |
+| `history` | Lists earlier commands. The shell returns nothing today, so the game must add it. | Library, stage 6 |
+
+The keys already work in the Village, but Mira does not mention them yet.
+
+## Not taught
+
+- **Text editors** (`nano`, `vim`): the terminal cannot show full-screen programs. `top` is a fixed picture of one moment for the same reason.
+- **Installing software** (`apt`, `dnf`): it differs between Linux systems.
+- **Shell scripting, `sed` and `awk`**: these fit a later advanced course.
+
+## Order of work
+
+1. Build modules 2, 3 and 4. They run on the shell as it is.
+2. Then decide how much to simulate for the Castle. It is the smallest of the three simulated modules.
+3. Build the Power Station and the Harbour last, because almost everything in them must be simulated.

@@ -10,6 +10,7 @@ The Village (Navigation module) from `docs/linux-game-spec.md`, playable from st
     npm run art      # draws public/images again from tools/art
     npm run sounds   # rebuilds public/sounds from assets/ (needs ffmpeg)
 
+- All modules and commands: `docs/content.md`
 - Stage text and tasks: `src/content/navigation.ts`
 - Map positions, used by both the art and the game: `src/content/villageLayout.ts`
 - To replace any picture, save a PNG with the same name and size in `public/images`. `npm run art` overwrites it.

@@ -5,6 +5,12 @@ import { join } from "node:path";
 const RATE = 44100;
 interface Note { at: number; hz: number; to?: number; length: number; volume?: number; shape?: "square" | "triangle" | "noise" }
 
+// A soft heel and toe on stone
+const footstep = (hz: number): Note[] => [
+  { at: 0, hz, length: 0.07, shape: "noise", volume: 1.7 }, { at: 0.045, hz: hz * 1.7, length: 0.05, shape: "noise", volume: 0.8 },
+  { at: 0, hz: 120, to: 70, length: 0.06, shape: "triangle", volume: 0.5 },
+];
+
 const sounds: Record<string, Note[]> = {
   click: [{ at: 0, hz: 520, to: 380, length: 0.05, volume: 0.5, shape: "triangle" }],
   success: [{ at: 0, hz: 659, length: 0.1 }, { at: 0.09, hz: 880, length: 0.2 }],
@@ -12,6 +18,9 @@ const sounds: Record<string, Note[]> = {
   coin: [{ at: 0, hz: 988, length: 0.07 }, { at: 0.07, hz: 1319, length: 0.28 }],
   unlock: [{ at: 0, hz: 523, length: 0.09 }, { at: 0.08, hz: 659, length: 0.09 }, { at: 0.16, hz: 784, length: 0.09 }, { at: 0.24, hz: 1047, length: 0.3 }],
   locked: [{ at: 0, hz: 150, to: 110, length: 0.09, shape: "triangle" }, { at: 0.1, hz: 140, to: 100, length: 0.11, shape: "triangle" }],
+  "footstep-1": footstep(900),
+  "footstep-2": footstep(1150),
+  "footstep-3": footstep(760),
   victory: [
     { at: 0, hz: 523, length: 0.14 }, { at: 0.14, hz: 659, length: 0.14 }, { at: 0.28, hz: 784, length: 0.14 }, { at: 0.42, hz: 1047, length: 0.3 },
     { at: 0.7, hz: 880, length: 0.14 }, { at: 0.84, hz: 1047, length: 0.75 }, { at: 0.84, hz: 659, length: 0.75, volume: 0.6 }, { at: 0.84, hz: 262, length: 0.8, shape: "triangle" },
@@ -21,13 +30,15 @@ const sounds: Record<string, Note[]> = {
 for (const [name, notes] of Object.entries(sounds)) {
   const samples = new Float32Array(Math.ceil((Math.max(...notes.map((n) => n.at + n.length)) + 0.05) * RATE));
   for (const n of notes) {
-    let phase = 0;
+    let phase = 0, low = 0, seed = Math.round(n.hz);
     for (let i = 0; i < n.length * RATE; i++) {
       const t = i / (n.length * RATE);
       phase += (n.hz + ((n.to ?? n.hz) - n.hz) * t) / RATE;
       const p = phase % 1;
       // A softened square wave, so the effects are not harsh
-      const wave = n.shape === "triangle" ? 1 - 4 * Math.abs(p - 0.5) : Math.tanh(Math.sin(p * Math.PI * 2) * 2.2) * 0.7;
+      seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+      low += (seed / 2147483648 - low) * Math.min(1, (2 * Math.PI * n.hz) / RATE);
+      const wave = n.shape === "noise" ? low * 2 : n.shape === "triangle" ? 1 - 4 * Math.abs(p - 0.5) : Math.tanh(Math.sin(p * Math.PI * 2) * 2.2) * 0.7;
       samples[Math.floor(n.at * RATE) + i] += wave * (1 - t) ** 1.6 * Math.min(1, i / 90) * (n.volume ?? 1) * 0.32;
     }
   }

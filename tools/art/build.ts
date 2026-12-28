@@ -8,6 +8,7 @@ import { characterSheets } from "./characters.ts";
 import { markerImages } from "./markers.ts";
 import { natureImages } from "./nature.ts";
 import { smallImages } from "./small.ts";
+import { world } from "./world.ts";
 
 const out = new URL("../../public/images/", import.meta.url);
 mkdirSync(out, { recursive: true });
@@ -16,6 +17,7 @@ const save = (name: string, image: Canvas) => writeFileSync(new URL(`${name}.png
 const objectImages = { ...natureImages(), ...smallImages(), ...buildingImages() };
 for (const [name, image] of Object.entries({ ...objectImages, ...markerImages(), ...characterSheets() })) save(name, image);
 
+save("world", world());
 const { ground } = background();
 save("village", ground);
 

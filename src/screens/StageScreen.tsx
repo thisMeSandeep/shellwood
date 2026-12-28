@@ -35,17 +35,20 @@ export function StageScreen({ stage, number, player, alreadyCompleted, onFinish,
   const [resets, setResets] = useState(0);
   const [result, setResult] = useState<FinishedStage | null>(null);
   const [saving, setSaving] = useState(false);
+  const [cwd, setCwd] = useState<string | null>(null); // null until the first command of a step
 
   const steps: Step[] = ["learn", ...(stage.practice ? ["practise" as const] : []), "task", ...(stage.quiz.length ? ["quiz" as const] : []), "result"];
   const lines = [stage.storyLine, ...stage.learn.lines];
   const practice = stage.practice?.steps ?? [];
 
-  // A new shell for each step, and again after every reset
+  const part = step === "learn" || step === "practise" ? step : "task"; // the quiz and result stay where the task ended
+  const startDirectory = (part === "task" ? stage.task : stage.practice ?? stage.task).startDirectory;
+
+  // A new shell for each part, and again after every reset
   const shell = useMemo(() => {
     void resets;
-    const start = step === "practise" ? stage.practice?.startDirectory : stage.task.startDirectory;
-    return createGameShell(stage.files, start ?? "/home/player");
-  }, [stage, step, resets]);
+    return createGameShell(stage.files, part === "learn" ? "/home/player" : startDirectory);
+  }, [stage, part, startDirectory, resets]);
 
   const finish = async (firstTryQuizIds: string[]) => {
     if (saving) return;
@@ -59,10 +62,14 @@ export function StageScreen({ stage, number, player, alreadyCompleted, onFinish,
   const goNext = () => {
     const next = steps[steps.indexOf(step) + 1];
     if (next === "result") void finish(firstTry);
-    else setStep(next);
+    else {
+      setStep(next);
+      if (next !== "quiz") setCwd(null);
+    }
   };
 
   const commandFinished = async (outcome: ShellResult) => {
+    setCwd(outcome.cwd);
     if (step === "practise" && practised < practice.length && practiceStepDone(practice[practised].command, outcome)) {
       setPractised(practised + 1);
       playEffect("success");
@@ -75,6 +82,7 @@ export function StageScreen({ stage, number, player, alreadyCompleted, onFinish,
 
   const reset = () => {
     setResets(resets + 1);
+    setCwd(null);
     if (step === "practise") setPractised(0);
     if (step === "task") setTaskDone(false);
   };
@@ -122,7 +130,7 @@ export function StageScreen({ stage, number, player, alreadyCompleted, onFinish,
   if (step === "task") {
     speech = <>
       <p><RichText text={stage.task.description} /></p>
-      {taskDone ? <p className="good">That's it. Task complete.</p>
+      {taskDone ? <><p className="good">That's it. Task complete.</p>{stage.task.discovery && <p>{stage.task.discovery}</p>}</>
         : stage.task.hints.slice(0, hints).map((hint, i) => <p key={hint} className="hint"><strong>Hint {i + 1}:</strong> <RichText text={hint} /></p>)}
     </>;
     actions = taskDone ? next(stage.quiz.length ? "Go to the quiz" : "Finish", goNext)
@@ -160,7 +168,7 @@ export function StageScreen({ stage, number, player, alreadyCompleted, onFinish,
         <ol aria-label="Steps">{steps.map((s) => <li key={s} aria-current={s === step ? "step" : undefined} className={steps.indexOf(s) < steps.indexOf(step) ? "done" : ""}>{stepNames[s]}</li>)}</ol>
         {(step === "practise" || step === "task") && <button className="button small" onClick={reset}>Reset files</button>}
       </header>
-      <StageScene position={stage.mapPosition} characterId={player.characterId} happy={taskDone && step !== "quiz"}>
+      <StageScene directory={cwd ?? startDirectory} visit={`${part}-${resets}`} showNames={!stage.plainPrompt} characterId={player.characterId} happy={taskDone && step !== "quiz"}>
         <section className="panel dialogue speech">
           <h2>Mira</h2>
           <div aria-live="polite">{speech}</div>

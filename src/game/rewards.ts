@@ -37,7 +37,7 @@ export function countStars(stage: Stage, attempt: Attempt): Stars {
   return (1 + (attempt.hintsUsed === 0 ? 1 : 0) + (perfectQuiz ? 1 : 0)) as Stars;
 }
 
-export const levelFor = (points: number): number => Math.floor(points / 300) + 1;
+export const levelFor = (points: number): number => Math.floor(points / 250) + 1;
 
 export function titleFor(points: number): string {
   const level = levelFor(points);
