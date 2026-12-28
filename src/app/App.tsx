@@ -1,15 +1,18 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { playEffect, playMapMusic, setVolumes } from "../audio/audio.ts";
 import { places } from "../content/openPlaces.ts";
-import { type PlayerRecord, type ProgressRecord, type SettingsChange, applyCompletion, loadSave, resetSave, saveCompletion, savePlayer, saveSettings } from "../database/saves.ts";
-import { type StageStates, stageStates } from "../game/progress.ts";
+import type { ShopItem } from "../content/shop.ts";
+import { type PlayerRecord, type ProgressRecord, type SettingsChange, applyCompletion, loadSave, resetSave, saveCompletion, savePlayer, savePurchase, saveSettings } from "../database/saves.ts";
+import { type StageStates, isFinished, stageStates } from "../game/progress.ts";
 import { type Attempt, countStars, earnedRewards, titleFor } from "../game/rewards.ts";
+import { type Look, applyPurchase } from "../game/shop.ts";
 import { lightAt } from "../game/timeOfDay.ts";
 import { CreatePlayer } from "../screens/CreatePlayer.tsx";
 import { MapScreen } from "../screens/MapScreen.tsx";
 import { StartScreen } from "../screens/StartScreen.tsx";
 import { WorldScreen } from "../screens/WorldScreen.tsx";
 import type { FinishedStage } from "../screens/StageScreen.tsx";
+import type { BarProps } from "./TopBar.tsx";
 
 // The shell is large, so it loads only when a stage opens.
 const loadStageScreen = () => import("../screens/StageScreen.tsx");
@@ -24,12 +27,13 @@ export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "start" });
   const [player, setPlayer] = useState<PlayerRecord | null>(null);
   const [progress, setProgress] = useState<ProgressRecord[]>([]);
+  const [owned, setOwned] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [canSave, setCanSave] = useState(true);
 
+  const readSave = () => loadSave().then((save) => { setPlayer(save.player); setProgress(save.progress); setOwned(save.owned); });
   useEffect(() => {
-    loadSave()
-      .then((save) => { setPlayer(save.player); setProgress(save.progress); })
+    readSave()
       .catch(() => setCanSave(false))
       .finally(() => setLoaded(true));
   }, []);
@@ -57,9 +61,10 @@ export function App() {
   const failSave = () => setCanSave(false);
 
   const create = (name: string, characterId: string) => {
-    const created: PlayerRecord = { id: "player", name, characterId, points: 0, coins: 0, musicVolume, effectsVolume, muted, timeOfDay };
+    const created: PlayerRecord = { id: "player", name, characterId, outfitId: "traveller", points: 0, coins: 0, musicVolume, effectsVolume, muted, timeOfDay };
     setPlayer(created);
     setProgress([]);
+    setOwned([]);
     savePlayer(created).then(() => navigator.storage?.persist?.()).catch(failSave);
     setScreen({ name: "map", placeId: "village", intro: true, from: null, next: null, justDone: null });
   };
@@ -71,7 +76,7 @@ export function App() {
 
   const finishStage = async (stageId: string, attempt: Attempt): Promise<FinishedStage> => {
     const stage = allStages.find((s) => s.id === stageId)!;
-    const stars = countStars(stage, attempt), earned = earnedRewards(stage, attempt);
+    const stars = countStars(stage, attempt), earned = earnedRewards(stage, attempt, places.indexOf(placeOfStage(stageId)) + 1);
     const oldTitle = titleFor(player!.points);
     const inMemory = () => applyCompletion(player!, progress.find((p) => p.stageId === stageId), stageId, stars, earned);
     const result = canSave
@@ -83,10 +88,29 @@ export function App() {
     return { stars, items: result.items, newTitle: title === oldTitle ? null : title };
   };
 
+  /** Buys an item and puts it on. */
+  const buy = async (item: ShopItem): Promise<boolean> => {
+    const inMemory = () => applyPurchase(player!, owned, item);
+    const bought = canSave ? await savePurchase(item).catch(() => { failSave(); return inMemory(); }) : inMemory();
+    if (!bought) { // the save changed somewhere else, such as in a second tab
+      if (canSave) await readSave().catch(failSave);
+      return false;
+    }
+    setPlayer((old) => old && { ...old, coins: bought.coins, characterId: bought.characterId, outfitId: bought.outfitId });
+    setOwned((old) => [...old, item.id]);
+    return true;
+  };
+
+  const wear = (look: Look) => {
+    setPlayer((old) => old && { ...old, ...look });
+    if (canSave) saveSettings(look).catch(failSave);
+  };
+
   const reset = async () => {
     await resetSave().catch(failSave);
     setPlayer(null);
     setProgress([]);
+    setOwned([]);
     setScreen({ name: "start" });
   };
 
@@ -105,6 +129,11 @@ export function App() {
     return stageIds.find((id) => states[id].state === "current" && completed.length > 0) ?? completed.at(-1) ?? null;
   };
 
+  const bar: BarProps | null = player && {
+    player, owned, finishedPlaces: places.filter((p) => isFinished(p, states)).map((p) => p.id),
+    onSettings: changeSettings, onReset: reset, onBuy: buy, onWear: wear,
+  };
+
   return (
     <>
       {!canSave && <p className="save-warning" role="status">This browser is blocking storage, so your progress will not be saved.</p>}
@@ -115,13 +144,13 @@ export function App() {
         }} />
       )}
       {screen.name === "create" && <CreatePlayer onCreate={create} />}
-      {screen.name === "world" && player && (
-        <WorldScreen player={player} states={states} justFinished={screen.justFinished} onSettings={changeSettings} onReset={reset}
+      {screen.name === "world" && bar && (
+        <WorldScreen bar={bar} states={states} justFinished={screen.justFinished}
           onEnter={(placeId) => setScreen({ name: "map", placeId, intro: false, from: standingIn(placeId), next: null, justDone: null })} />
       )}
-      {screen.name === "map" && player && (
-        <MapScreen key={screen.placeId} place={places.find((p) => p.id === screen.placeId)!} player={player} states={states} intro={screen.intro} from={screen.from} next={screen.next} justDone={screen.justDone}
-          onOpenStage={(id) => setScreen({ name: "stage", id })} onWorld={() => setScreen({ name: "world", justFinished: screen.justDone && screen.justDone === placeOfStage(screen.justDone).stages.at(-1)?.id ? screen.placeId : null })} onSettings={changeSettings} onReset={reset} />
+      {screen.name === "map" && bar && (
+        <MapScreen key={screen.placeId} place={places.find((p) => p.id === screen.placeId)!} bar={bar} states={states} intro={screen.intro} from={screen.from} next={screen.next} justDone={screen.justDone}
+          onOpenStage={(id) => setScreen({ name: "stage", id })} onWorld={() => setScreen({ name: "world", justFinished: screen.justDone && screen.justDone === placeOfStage(screen.justDone).stages.at(-1)?.id ? screen.placeId : null })} />
       )}
       {screen.name === "stage" && player && (
         <Suspense fallback={<p className="loading">Opening the terminal…</p>}>

@@ -18,6 +18,7 @@ const sounds: Record<string, Note[]> = {
   coin: [{ at: 0, hz: 988, length: 0.07 }, { at: 0.07, hz: 1319, length: 0.28 }],
   unlock: [{ at: 0, hz: 523, length: 0.09 }, { at: 0.08, hz: 659, length: 0.09 }, { at: 0.16, hz: 784, length: 0.09 }, { at: 0.24, hz: 1047, length: 0.3 }],
   locked: [{ at: 0, hz: 150, to: 110, length: 0.09, shape: "triangle" }, { at: 0.1, hz: 140, to: 100, length: 0.11, shape: "triangle" }],
+  purchase: [{ at: 0, hz: 784, length: 0.08 }, { at: 0.08, hz: 988, length: 0.08 }, { at: 0.16, hz: 1568, length: 0.35 }, { at: 0.16, hz: 784, length: 0.3, shape: "triangle", volume: 0.7 }],
   "footstep-1": footstep(900),
   "footstep-2": footstep(1150),
   "footstep-3": footstep(760),

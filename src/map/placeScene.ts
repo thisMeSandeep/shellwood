@@ -3,16 +3,18 @@ import {
 } from "pixi.js";
 import { type Changing, type Layout, MAP_HEIGHT, MAP_WIDTH, isVisible } from "../content/placeTypes.ts";
 import type { StageStates } from "../game/progress.ts";
+import type { Look } from "../game/shop.ts";
 import { type TimeOfDay, lightAt } from "../game/timeOfDay.ts";
 import { FRAME_HEIGHT, FRAME_WIDTH } from "../sprites/frames.ts";
 import { loadImage } from "../sprites/images.ts";
+import { dressedSheet } from "../sprites/look.ts";
 import { mainPath } from "./directories.ts";
 import { nearestIndex } from "./path.ts";
 
 interface SceneOptions {
   layout: Layout;
   reveal: string | null; // a stage that was just finished: its changes appear after a moment
-  characterId: string;
+  look: Look;
   startStageId: string | null; // null: the player is arriving for the first time
   states: StageStates;
   timeOfDay: TimeOfDay;
@@ -26,6 +28,7 @@ interface SceneOptions {
 export interface PlaceScene {
   setStates(states: StageStates): void;
   setTimeOfDay(timeOfDay: TimeOfDay): void;
+  setLook(look: Look): void;
   walkTo(stageId: string): void;
   destroy(): void;
 }
@@ -55,11 +58,12 @@ function glowTexture(): Texture {
 export async function createPlaceScene(host: HTMLElement, options: SceneOptions): Promise<PlaceScene> {
   const { layout } = options;
   const { stagePositions } = layout;
-  const names = [...new Set([...layout.objects.flatMap((o) => [o.image, ...(o.frames ?? [])]), ...MARKERS, layout.ground, options.characterId])];
+  const names = [...new Set([...layout.objects.flatMap((o) => [o.image, ...(o.frames ?? [])]), ...MARKERS, layout.ground])];
   const app = new Application();
   const density = Math.max(1, window.devicePixelRatio || 1);
-  const [loaded] = await Promise.all([
+  const [loaded, firstSheet] = await Promise.all([
     Promise.all(names.map(loadTexture)),
+    dressedSheet(options.look),
     app.init({
       width: Math.max(1, host.clientWidth), height: Math.max(1, host.clientHeight), resolution: density, autoDensity: true,
       antialias: false, roundPixels: true, backgroundColor: "#2b6776", preference: "webgl",
@@ -134,10 +138,18 @@ export async function createPlaceScene(host: HTMLElement, options: SceneOptions)
   drawStates();
 
   // ---- Character
-  const sheet = textures[options.characterId];
-  const frames = [0, 1, 2, 3].map((row) => [0, 1, 2, 3].map((column) => new Texture({
-    source: sheet.source, frame: new Rectangle(column * FRAME_WIDTH, row * FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT),
-  })));
+  const cutFrames = (sheet: HTMLCanvasElement) => {
+    const source = new ImageSource({ resource: sheet, scaleMode: "nearest" });
+    return [0, 1, 2, 3].map((row) => [0, 1, 2, 3].map((column) => new Texture({
+      source, frame: new Rectangle(column * FRAME_WIDTH, row * FRAME_HEIGHT, FRAME_WIDTH, FRAME_HEIGHT),
+    })));
+  };
+  const dropFrames = (old: Texture[][]) => {
+    const { source } = old[0][0];
+    old.flat().forEach((frame) => frame.destroy());
+    source.destroy();
+  };
+  let frames = cutFrames(firstSheet);
   const player = new Container();
   const shadow = new Graphics().ellipse(0, 0, 10, 4).fill({ color: "#33421c", alpha: 0.4 });
   const body = new Sprite(frames[0][0]);
@@ -404,7 +416,21 @@ export async function createPlaceScene(host: HTMLElement, options: SceneOptions)
   const visibility = () => (document.hidden ? app.ticker.stop() : app.ticker.start());
   document.addEventListener("visibilitychange", visibility);
 
+  let look = options.look;
+  let destroyed = false;
+  const changeLook = async (next: Look) => {
+    if (next.characterId === look.characterId && next.outfitId === look.outfitId) return;
+    look = next;
+    const sheet = await dressedSheet(next);
+    if (destroyed || look !== next) return; // a newer look was chosen while this one loaded
+    const old = frames;
+    frames = cutFrames(sheet);
+    body.texture = frames[0][0];
+    dropFrames(old);
+  };
+
   return {
+    setLook(next) { changeLook(next).catch((error: unknown) => console.error("The new look could not load", error)); },
     setStates(next) { states = next; drawStates(); updateThings(); },
     setTimeOfDay(next) { timeOfDay = next; },
     walkTo(stageId) {
@@ -412,11 +438,12 @@ export async function createPlaceScene(host: HTMLElement, options: SceneOptions)
       else waitingWalk = stageId;
     },
     destroy() {
+      destroyed = true;
       document.removeEventListener("visibilitychange", visibility);
       observer.disconnect();
       app.ticker.remove(update);
-      frames.flat().forEach((frame) => frame.destroy());
       app.destroy({ removeView: true }, { children: true });
+      dropFrames(frames);
       lightMap.destroy(true);
       glow.destroy(true);
       Object.values(textures).forEach((texture) => texture.destroy(true));

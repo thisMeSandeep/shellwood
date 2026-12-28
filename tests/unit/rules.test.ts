@@ -3,6 +3,8 @@ import { villageStages } from "../../src/content/village/stages.ts";
 import { placeStatus, stageStates } from "../../src/game/progress.ts";
 import { places } from "../../src/content/openPlaces.ts";
 import { countStars, earnedRewards, levelFor, titleFor, unpaidRewards } from "../../src/game/rewards.ts";
+import { shopItems } from "../../src/content/shop.ts";
+import { applyPurchase, offerFor } from "../../src/game/shop.ts";
 import { lightAt } from "../../src/game/timeOfDay.ts";
 
 const [normal] = villageStages;
@@ -12,14 +14,23 @@ const sum = (items: { points: number; coins: number }[]) => [items.reduce((n, i)
 
 describe("rewards", () => {
   it("pays the full amount for a perfect village", () => {
-    expect(sum(earnedRewards(normal, perfect))).toEqual([100, 40]);
-    expect(sum(villageStages.flatMap((s) => earnedRewards(s, perfect)))).toEqual([600, 260]);
+    expect(sum(earnedRewards(normal, perfect, 1))).toEqual([100, 40]);
+    expect(sum(villageStages.flatMap((s) => earnedRewards(s, perfect, 1)))).toEqual([600, 260]);
     expect([levelFor(600), titleFor(600)]).toEqual([3, "Traveller"]);
   });
+  it("pays more in every module", () => {
+    expect([1, 2, 7].map((n) => sum(earnedRewards(normal, perfect, n)))).toEqual([[100, 40], [125, 50], [250, 100]]);
+    expect([1, 2, 7].map((n) => sum(earnedRewards(final, perfect, n)))).toEqual([[200, 100], [250, 125], [500, 250]]);
+    const all = sum(places.flatMap((p, i) => p.stages.flatMap((s) => earnedRewards(s, perfect, i + 1))));
+    expect([all, levelFor(all[0]), titleFor(all[0])]).toEqual([[1600, 685], 7, "Explorer"]);
+  });
+  it("gives a title for each level", () => {
+    expect([1, 2, 3, 6, 11, 17, 28].map((level) => titleFor((level - 1) * 250))).toEqual(["Newcomer", "Newcomer", "Traveller", "Explorer", "Pathfinder", "Trailblazer", "Master Explorer"]);
+  });
   it("pays only missing items on replay", () => {
-    const first = earnedRewards(normal, { hintsUsed: 1, firstTryQuizIds: ["q1"] }).map((i) => i.id);
-    expect(unpaidRewards(earnedRewards(normal, perfect), first).map((i) => i.id)).toEqual(["quiz:q2", "quiz:q3", "noHints"]);
-    expect(unpaidRewards(earnedRewards(normal, perfect), earnedRewards(normal, perfect).map((i) => i.id))).toEqual([]);
+    const first = earnedRewards(normal, { hintsUsed: 1, firstTryQuizIds: ["q1"] }, 1).map((i) => i.id);
+    expect(unpaidRewards(earnedRewards(normal, perfect, 1), first).map((i) => i.id)).toEqual(["quiz:q2", "quiz:q3", "noHints"]);
+    expect(unpaidRewards(earnedRewards(normal, perfect, 1), earnedRewards(normal, perfect, 1).map((i) => i.id))).toEqual([]);
   });
   it("counts stars", () => {
     expect(countStars(normal, perfect)).toBe(3);
@@ -49,4 +60,23 @@ it("opens a place when the place before it is finished", () => {
   expect(statuses(0)).toEqual(["open", "locked", "comingSoon"]);
   expect(statuses(1)).toEqual(["open", "open", "comingSoon"]);
   expect(statuses(2)).toEqual(["open", "open", "comingSoon"]);
+});
+
+describe("shop", () => {
+  const item = (id: string) => shopItems.find((i) => i.id === id)!;
+  const player = { characterId: "explorer-1", outfitId: "traveller", coins: 150 };
+  it("says what the player can do", () => {
+    expect(offerFor(item("traveller"), 0, [], [])).toBe("owned");
+    expect(offerFor(item("ninja"), 0, ["ninja"], [])).toBe("owned");
+    expect(offerFor(item("ninja"), 149, [], [])).toBe("tooFewCoins");
+    expect(offerFor(item("ninja"), 150, [], [])).toBe("canBuy");
+    expect(offerFor(item("carpenter"), 999, [], ["village"])).toBe("notYet");
+    expect(offerFor(item("carpenter"), 999, [], ["village", "workshop"])).toBe("canBuy");
+  });
+  it("takes the coins once and puts the item on", () => {
+    expect(applyPurchase(player, [], item("ninja"))).toEqual({ characterId: "explorer-1", outfitId: "ninja", coins: 0 });
+    expect(applyPurchase(player, [], item("explorer-3"))).toEqual({ characterId: "explorer-3", outfitId: "traveller", coins: 0 });
+    expect(applyPurchase(player, ["ninja"], item("ninja"))).toBeNull();
+    expect(applyPurchase(player, [], item("captain"))).toBeNull();
+  });
 });

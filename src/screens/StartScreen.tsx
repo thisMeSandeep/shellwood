@@ -11,7 +11,7 @@ export function StartScreen({ ready, playerName, onStart }: { ready: boolean; pl
           {playerName ? `Continue as ${playerName}` : "Start"}
         </button>
       </div>
-      <div className="start-people"><CharacterSprite id="explorer-1" scale={4} row={2} /><CharacterSprite id="mira" scale={4} /><CharacterSprite id="explorer-2" scale={4} row={3} /></div>
+      <div className="start-people"><CharacterSprite look={{ characterId: "explorer-1", outfitId: "traveller" }} scale={4} row={2} /><CharacterSprite look="mira" scale={4} /><CharacterSprite look={{ characterId: "explorer-2", outfitId: "traveller" }} scale={4} row={3} /></div>
     </main>
   );
 }

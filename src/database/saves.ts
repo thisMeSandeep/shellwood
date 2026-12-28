@@ -1,4 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
+import type { ShopItem } from "../content/shop.ts";
+import { type Look, applyPurchase } from "../game/shop.ts";
 import type { RewardItem, Stars } from "../game/rewards.ts";
 import type { TimeOfDay } from "../game/timeOfDay.ts";
 
@@ -8,6 +10,7 @@ export interface PlayerRecord {
   points: number;
   coins: number;
   characterId: string;
+  outfitId: string;
   musicVolume: number;
   effectsVolume: number;
   muted: boolean;
@@ -25,23 +28,31 @@ export interface ProgressRecord {
 export interface SaveData {
   player: PlayerRecord | null;
   progress: ProgressRecord[];
+  owned: string[]; // bought items
 }
 
 const database = new Dexie("shellwood") as Dexie & {
   player: EntityTable<PlayerRecord, "id">;
   progress: EntityTable<ProgressRecord, "stageId">;
+  inventory: EntityTable<{ itemId: string }, "itemId">;
 };
 database.version(1).stores({ player: "id", progress: "stageId" });
+// Version 2 adds the shop
+database.version(2).stores({ inventory: "itemId" }).upgrade((change) => change.table("player").toCollection().modify({ outfitId: "traveller" }));
 
 export async function loadSave(): Promise<SaveData> {
-  return { player: (await database.player.get("player")) ?? null, progress: await database.progress.toArray() };
+  return {
+    player: (await database.player.get("player")) ?? null,
+    progress: await database.progress.toArray(),
+    owned: (await database.inventory.toArray()).map((i) => i.itemId),
+  };
 }
 
 export async function savePlayer(player: PlayerRecord): Promise<void> {
   await database.player.put(player);
 }
 
-export async function saveSettings(settings: SettingsChange): Promise<void> {
+export async function saveSettings(settings: SettingsChange | Look): Promise<void> {
   await database.player.update("player", settings);
 }
 
@@ -71,8 +82,21 @@ export async function saveCompletion(stageId: string, stars: Stars, earned: Rewa
   });
 }
 
+/** Takes the coins and gives the item in one step. Returns null, and changes nothing, when the sale is not allowed. */
+export async function savePurchase(item: ShopItem): Promise<PlayerRecord | null> {
+  return database.transaction("rw", database.player, database.inventory, async () => {
+    const player = await database.player.get("player");
+    const bought = player && applyPurchase(player, (await database.inventory.toArray()).map((i) => i.itemId), item);
+    if (!bought) return null;
+    await database.player.put(bought);
+    await database.inventory.add({ itemId: item.id });
+    return bought;
+  });
+}
+
 export async function resetSave(): Promise<void> {
-  await database.transaction("rw", database.player, database.progress, async () => {
+  await database.transaction("rw", database.player, database.progress, database.inventory, async () => {
+    await database.inventory.clear();
     await database.player.clear();
     await database.progress.clear();
   });

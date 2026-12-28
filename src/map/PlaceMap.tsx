@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Layout } from "../content/placeTypes.ts";
 import type { StageStates } from "../game/progress.ts";
+import type { Look } from "../game/shop.ts";
 import type { TimeOfDay } from "../game/timeOfDay.ts";
 import type { PlaceScene } from "./placeScene.ts";
 
@@ -9,7 +10,7 @@ interface PlaceMapProps {
   reveal: string | null;
   onReveal: () => void;
   stageStates: StageStates;
-  characterId: string;
+  look: Look;
   startStageId: string | null;
   walkToStageId: string | null;
   timeOfDay: TimeOfDay;
@@ -34,7 +35,7 @@ export function PlaceMap(props: PlaceMapProps) {
         layout: latest.current.layout,
         reveal: latest.current.reveal,
         onReveal: () => latest.current.onReveal(),
-        characterId: latest.current.characterId,
+        look: latest.current.look,
         startStageId: latest.current.startStageId,
         states: latest.current.stageStates,
         timeOfDay: latest.current.timeOfDay,
@@ -59,6 +60,7 @@ export function PlaceMap(props: PlaceMapProps) {
   }, []);
 
   useEffect(() => scene.current?.setStates(props.stageStates), [props.stageStates]);
+  useEffect(() => scene.current?.setLook(props.look), [props.look]);
   useEffect(() => scene.current?.setTimeOfDay(props.timeOfDay), [props.timeOfDay]);
   useEffect(() => {
     if (props.walkToStageId) scene.current?.walkTo(props.walkToStageId);

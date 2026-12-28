@@ -171,7 +171,7 @@ export function StageScreen({ place, doneIds, stage, number, player, alreadyComp
         <ol aria-label="Steps">{steps.map((s) => <li key={s} aria-current={s === step ? "step" : undefined} className={steps.indexOf(s) < steps.indexOf(step) ? "done" : ""}>{stepNames[s]}</li>)}</ol>
         {(step === "practise" || step === "task") && <button className="button small" onClick={reset}>Reset files</button>}
       </header>
-      <StageScene place={place} doneIds={doneIds} directory={cwd ?? startDirectory} visit={`${part}-${resets}`} showNames={!stage.plainPrompt} characterId={player.characterId} happy={taskDone && step !== "quiz"}>
+      <StageScene place={place} doneIds={doneIds} directory={cwd ?? startDirectory} visit={`${part}-${resets}`} showNames={!stage.plainPrompt} look={player} happy={taskDone && step !== "quiz"}>
         <section className="panel dialogue speech">
           <h2>Mira</h2>
           <div aria-live="polite">{speech}</div>

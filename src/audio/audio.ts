@@ -1,6 +1,6 @@
 import { Howl, Howler } from "howler";
 
-export type Effect = "click" | "success" | "error" | "coin" | "unlock" | "locked" | "victory";
+export type Effect = "click" | "success" | "error" | "coin" | "unlock" | "locked" | "purchase" | "victory";
 type Music = "map-day" | "map-night";
 
 const url = (name: string) => `./sounds/${name}.mp3`;

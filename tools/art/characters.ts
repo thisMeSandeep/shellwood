@@ -3,18 +3,27 @@ import { INK } from "./palette.ts";
 
 import { FRAME_HEIGHT, FRAME_WIDTH } from "../../src/sprites/frames.ts";
 
-interface Look {
+interface Person {
   hair: [string, string, string]; // dark, middle, light
   skin: [string, string, string]; // shade, middle, blush
   eyes: string;
+  longHair?: boolean;
+  bun?: string; // the colour of its ribbon
+  beard?: boolean;
+}
+
+interface Outfit {
   top: [string, string, string];
   legs: [string, string];
   boots: [string, string];
-  scarf?: [string, string];
-  longHair?: boolean;
-  bun?: boolean;
+  collar: [string, string];
+  scarf?: boolean; // the collar has a loose end
   dress?: boolean;
+  onClothes?: (c: Canvas, direction: Direction, y: number) => void; // y is the top of the body
+  onHead?: (c: Canvas, direction: Direction, y: number) => void; // y is the top of the hair
 }
+
+type Direction = "down" | "up" | "right";
 
 // 18 wide. h/H/d hair, s/S skin, e eye, w eye light, b blush, m mouth
 const front = [
@@ -72,98 +81,191 @@ const side = [ // facing right
   "......SSSSSSS.....",
 ];
 
-type Direction = "down" | "up" | "right";
+const cx = 13; // the middle of a frame
+const swingOf = (step: number) => (step === 1 ? 1 : step === 3 ? -1 : 0);
+const headFor = (direction: Direction) => (direction === "down" ? front : direction === "up" ? back : side);
 
-function frame(look: Look, direction: Direction, step: number): Canvas {
-  const c = new Canvas(FRAME_WIDTH, FRAME_HEIGHT);
-  const swing = step === 1 ? 1 : step === 3 ? -1 : 0;
-  const bob = swing ? 1 : 0;
-  const palette = { h: look.hair[1], H: look.hair[2], d: look.hair[0], s: look.skin[1], S: look.skin[0], b: look.skin[2], e: look.eyes, w: "#ffffff", m: "#a8543f" };
-  const [dark, middle, light] = look.top;
-  const cx = 13;
-
+function drawClothes(c: Canvas, outfit: Outfit, direction: Direction, step: number): void {
+  const swing = swingOf(step), y = 20 + (swing ? 1 : 0);
+  const [dark, middle, light] = outfit.top;
   const leg = (x: number, lift: number, shade: number) => {
-    c.rect(x, 31, 4, 6 - lift, look.legs[shade]);
-    c.rect(x, 36 - lift, 4, 4, look.boots[shade]);
-    c.rect(x, 36 - lift, 4, 1, look.boots[1 - shade]);
+    c.rect(x, 31, 4, 6 - lift, outfit.legs[shade]);
+    c.rect(x, 36 - lift, 4, 4, outfit.boots[shade]);
+    c.rect(x, 36 - lift, 4, 1, outfit.boots[1 - shade]);
   };
   if (direction === "right") {
     if (swing) { leg(cx - 5, swing > 0 ? 1 : 0, 1); leg(cx + 1, swing > 0 ? 0 : 1, 0); }
     else { leg(cx - 1, 0, 1); leg(cx - 2, 0, 0); }
-    c.rect(cx - 1 + (swing ? 3 : 1), 39 - (swing < 0 ? 1 : 0), 3, 1, look.boots[0]);
-  } else {
-    leg(cx - 5, swing > 0 ? 2 : 0, 0);
-    leg(cx + 1, swing < 0 ? 2 : 0, direction === "down" ? 1 : 0);
-  }
-
-  const y = 20 + bob;
-  if (direction === "right") {
+    c.rect(cx - 1 + (swing ? 3 : 1), 39 - (swing < 0 ? 1 : 0), 3, 1, outfit.boots[0]);
     c.rect(cx - 4, y, 8, 9, (x) => (x < cx - 2 ? dark : x > cx + 1 ? light : middle));
-    c.rect(cx - 5, y + 8, look.dress ? 11 : 10, look.dress ? 6 : 4, (x) => (x < cx - 2 ? dark : middle));
-    c.rect(cx - 4, y + 7, 8, 1, look.boots[0]);
-    const hand = swing * 3;
-    c.line(cx - 1, y + 2, cx - 1 + hand, y + 7, dark, 3);
-    c.rect(cx - 2 + hand, y + 8, 3, 2, look.skin[1]);
-  } else {
-    c.rect(cx - 5, y, 10, 9, (x) => (x < cx - 2 ? light : x > cx + 2 ? dark : middle));
-    c.rect(cx - 6, y + 8, 12, look.dress ? 6 : 4, (x) => (x < cx - 3 ? light : x > cx + 2 ? dark : middle));
-    c.rect(cx - 5, y + 7, 10, 1, look.boots[0]);
-    if (direction === "down") c.rect(cx - 1, y + 7, 2, 1, "#f0b63c");
-    for (const s of [-1, 1]) {
-      const x = s < 0 ? cx - 8 : cx + 5;
-      const length = 7 + (s * swing > 0 ? 1 : swing ? -1 : 0);
-      c.rect(x, y + 1, 3, length, s < 0 ? middle : dark);
-      c.rect(x, y + 1 + length, 3, 2, look.skin[s < 0 ? 1 : 0]);
-      c.rect(s < 0 ? cx - 5 : cx + 4, y + 2, 1, 5, dark);
-    }
+    c.rect(cx - 5, y + 8, outfit.dress ? 11 : 10, outfit.dress ? 6 : 4, (x) => (x < cx - 2 ? dark : middle));
+    c.rect(cx - 4, y + 7, 8, 1, outfit.boots[0]);
+    outfit.onClothes?.(c, direction, y);
+    c.line(cx - 1, y + 2, cx - 1 + swing * 3, y + 7, dark, 3);
+    return;
   }
-  if (look.longHair) {
-    if (direction === "up") c.rect(cx - 7, y - 4, 14, 11, (x, py) => (x % 4 === 0 || py > y + 5 ? look.hair[0] : look.hair[1]));
-    else if (direction === "down") for (const x of [cx - 8, cx + 5]) c.rect(x, y - 5, 3, 10, (px) => (px === x ? look.hair[2] : look.hair[1]));
-    else c.rect(cx - 8, y - 5, 5, 11, (x) => (x < cx - 6 ? look.hair[1] : look.hair[0]));
+  leg(cx - 5, swing > 0 ? 2 : 0, 0);
+  leg(cx + 1, swing < 0 ? 2 : 0, direction === "down" ? 1 : 0);
+  c.rect(cx - 5, y, 10, 9, (x) => (x < cx - 2 ? light : x > cx + 2 ? dark : middle));
+  c.rect(cx - 6, y + 8, 12, outfit.dress ? 6 : 4, (x) => (x < cx - 3 ? light : x > cx + 2 ? dark : middle));
+  c.rect(cx - 5, y + 7, 10, 1, outfit.boots[0]);
+  if (direction === "down") c.rect(cx - 1, y + 7, 2, 1, "#f0b63c");
+  for (const s of [-1, 1]) {
+    c.rect(s < 0 ? cx - 8 : cx + 5, y + 1, 3, armLength(s, swing), s < 0 ? middle : dark);
+    c.rect(s < 0 ? cx - 5 : cx + 4, y + 2, 1, 5, dark);
   }
-  const head = direction === "down" ? front : direction === "up" ? back : side;
-  c.rows(cx - 9, 5 + bob, head, palette);
-  if (look.bun) {
+  outfit.onClothes?.(c, direction, y);
+}
+
+const armLength = (side: number, swing: number) => 7 + (side * swing > 0 ? 1 : swing ? -1 : 0);
+
+function drawPerson(c: Canvas, person: Person, direction: Direction, step: number): void {
+  const swing = swingOf(step), bob = swing ? 1 : 0, y = 20 + bob;
+  const palette = { h: person.hair[1], H: person.hair[2], d: person.hair[0], s: person.skin[1], S: person.skin[0], b: person.skin[2], e: person.eyes, w: "#ffffff", m: "#a8543f" };
+  if (direction === "right") c.rect(cx - 2 + swing * 3, y + 8, 3, 2, person.skin[1]);
+  else for (const s of [-1, 1]) c.rect(s < 0 ? cx - 8 : cx + 5, y + 1 + armLength(s, swing), 3, 2, person.skin[s < 0 ? 1 : 0]);
+  if (person.longHair) {
+    if (direction === "up") c.rect(cx - 7, y - 4, 14, 11, (x, py) => (x % 4 === 0 || py > y + 5 ? person.hair[0] : person.hair[1]));
+    else if (direction === "down") for (const x of [cx - 8, cx + 5]) c.rect(x, y - 5, 3, 10, (px) => (px === x ? person.hair[2] : person.hair[1]));
+    else c.rect(cx - 8, y - 5, 5, 11, (x) => (x < cx - 6 ? person.hair[1] : person.hair[0]));
+  }
+  c.rows(cx - 9, 5 + bob, headFor(direction), palette);
+  if (person.beard && direction === "down") c.rows(cx - 9, 17 + bob, ["..hs..........sd..", "...hhsshhhhsshd...", "....hhhmmmmhhd....", "......hhhhhd......"], palette);
+  if (person.beard && direction === "right") c.rows(cx - 9, 17 + bob, [".........h........", ".........hhssshh..", "........hhhhhmh...", ".........hhhhd...."], palette);
+  if (person.bun) {
     const x = direction === "right" ? cx - 7 : cx - 0.5;
-    c.ellipse(x, 3 + bob, 4, 2.4, look.hair[1]);
-    c.ellipse(x - 1, 2.4 + bob, 2, 1, look.hair[2]);
-    c.rect(x - 3, 5 + bob, 7, 1, look.hair[0]);
-    c.rect(x - 2, 6 + bob, 5, 1, "#d9573d");
+    c.ellipse(x, 3 + bob, 4, 2.4, person.hair[1]);
+    c.ellipse(x - 1, 2.4 + bob, 2, 1, person.hair[2]);
+    c.rect(x - 3, 5 + bob, 7, 1, person.hair[0]);
+    c.rect(x - 2, 6 + bob, 5, 1, person.bun);
   }
-  if (look.scarf) {
-    c.rect(cx - 5, y, 10, 2, look.scarf[1]);
-    c.rect(cx - 5, y + 2, 10, 1, look.scarf[0]);
-    if (direction === "down") c.rect(cx + 1, y + 2, 3, 5, look.scarf[0]);
-  }
-  c.outline(INK);
+}
+
+function drawTop(c: Canvas, outfit: Outfit, direction: Direction, step: number): void {
+  const bob = step % 2, y = 20 + bob;
+  outfit.onHead?.(c, direction, 5 + bob);
+  c.rect(cx - 5, y, 10, 2, outfit.collar[1]);
+  c.rect(cx - 5, y + 2, 10, 1, outfit.collar[0]);
+  if (direction === "down" && outfit.scarf) c.rect(cx + 1, y + 2, 3, 5, outfit.collar[0]);
+}
+
+type Draw = (c: Canvas, direction: Direction, step: number) => void;
+
+/** Rows: down, up, right, left. Columns: stand, step, stand, step. Each block of 4 rows is one layer. */
+function sheet(blocks: { draw: Draw; outline: boolean }[]): Canvas {
+  const c = new Canvas(FRAME_WIDTH * 4, FRAME_HEIGHT * 4 * blocks.length);
+  blocks.forEach(({ draw, outline }, block) => (["down", "up", "right"] as const).forEach((direction, row) => {
+    for (let step = 0; step < 4; step++) {
+      const image = new Canvas(FRAME_WIDTH, FRAME_HEIGHT);
+      draw(image, direction, step);
+      if (outline) image.outline(INK);
+      c.draw(image, step * FRAME_WIDTH, (block * 4 + row) * FRAME_HEIGHT);
+      if (direction === "right") c.draw(image, step * FRAME_WIDTH, (block * 4 + 3) * FRAME_HEIGHT, true);
+    }
+  }));
   return c;
 }
 
-/** Rows: down, up, right, left. Columns: stand, step, stand, step. */
-function sheet(look: Look): Canvas {
-  const c = new Canvas(FRAME_WIDTH * 4, FRAME_HEIGHT * 4);
-  (["down", "up", "right"] as const).forEach((direction, row) => {
-    for (let step = 0; step < 4; step++) {
-      const image = frame(look, direction, step);
-      c.draw(image, step * FRAME_WIDTH, row * FRAME_HEIGHT);
-      if (direction === "right") c.draw(image, step * FRAME_WIDTH, 3 * FRAME_HEIGHT, true);
-    }
-  });
-  return c;
+/**
+ * A figure is drawn as: outfit block 0, person block 0, outfit block 1, person block 1, outfit block 2.
+ * The outlined blocks lie at the bottom, so any person fits any outfit and the outline goes around both.
+ */
+function personSheet(person: Person): Canvas {
+  const draw: Draw = (c, d, step) => drawPerson(c, person, d, step);
+  return sheet([{ draw, outline: true }, { draw, outline: false }]);
 }
+function outfitSheet(outfit: Outfit): Canvas {
+  const clothes: Draw = (c, d, step) => drawClothes(c, outfit, d, step), top: Draw = (c, d, step) => drawTop(c, outfit, d, step);
+  return sheet([{ draw: (c, d, step) => { clothes(c, d, step); top(c, d, step); }, outline: true }, { draw: clothes, outline: false }, { draw: top, outline: false }]);
+}
+const wholeSheet = (person: Person, outfit: Outfit): Canvas =>
+  sheet([{ draw: (c, d, step) => { drawClothes(c, outfit, d, step); drawPerson(c, person, d, step); drawTop(c, outfit, d, step); }, outline: true }]);
+
+const GOLD = "#f0b63c", RED = "#c8432e", LEATHER = "#8a5a33";
+const brownBoots: [string, string] = ["#4a2a16", "#7d4c28"];
+
+const forestRanger: Outfit = {
+  top: ["#2f5230", "#477a3f", "#6fa055"], legs: ["#6b5138", "#52402d"], boots: brownBoots, collar: ["#22402a", "#3a6638"], dress: true,
+  onClothes(c, d, y) { if (d === "down") c.line(cx - 4, y + 2, cx + 3, y + 7, LEATHER, 2); if (d === "up") { c.box(cx - 1, y + 1, 5, 10, LEATHER, "#5b3a22"); for (const x of [0, 2]) c.rect(cx + x, y - 1, 1, 3, "#f3ead2"); } },
+  onHead(c, d, y) {
+    const [dark, middle, light] = ["#22402a", "#3a6638", "#5b8c4a"];
+    c.rows(cx - 11, y - 4, d === "right"
+      ? [".......mmmm...........", ".....llmmmmmm.........", "....lllmmmmmmmm.......", "...llmmmmmmmmmmmm.....", "...lmmmmmmmmmmmmmm....", "..lmmmmmmmmmmmmmmmm...", ".ddddddddddddddddddd..", "..dddddddddddddddddddd"]
+      : [".........mmmm.........", ".......llmmmmmm.......", "......llmmmmmmmm......", ".....llmmmmmmmmmm.....", "....llmmmmmmmmmmmm....", "...llmmmmmmmmmmmmmm...", "..dddddddddddddddddd..", ".dddddddddddddddddddd."], { d: dark, m: middle, l: light });
+    const x = d === "right" ? cx - 4 : d === "down" ? cx + 5 : cx - 6;
+    c.line(x, y + 1, x - 3, y - 4, RED, 2); c.set(x - 3, y - 5, "#f3ead2");
+  },
+};
+const ninja: Outfit = {
+  top: ["#1d2233", "#2c3450", "#465072"], legs: ["#262c42", "#1d2233"], boots: ["#141826", "#465072"], collar: ["#1d2233", "#2c3450"],
+  onClothes(c, d, y) {
+    if (d === "down") { c.line(cx - 4, y + 2, cx, y + 6, "#465072"); c.line(cx + 3, y + 2, cx, y + 6, "#465072"); }
+    c.rect(d === "right" ? cx - 4 : cx - 5, y + 7, d === "right" ? 8 : 10, 2, RED);
+    if (d === "down") c.rect(cx + 2, y + 9, 2, 4, "#a1301f");
+  },
+  onHead(c, d, y) {
+    const [dark, middle, light] = this.top as [string, string, string];
+    const all = { h: middle, H: light, d: dark, s: middle, S: dark, b: middle, e: middle, w: middle, m: middle };
+    headFor(d).forEach((row, j) => c.rows(cx - 9, y + j, [row], d !== "up" && j >= 10 && j <= 12 ? { h: middle, H: light, d: dark } : all)); // a gap for the eyes
+    if (d === "right") { c.rect(cx - 9, y + 7, 17, 2, RED); c.line(cx - 10, y + 8, cx - 12, y + 12, RED, 2); }
+    else c.rect(cx - 8, y + 7, 16, 2, RED);
+    if (d === "up") { c.rect(cx - 1, y + 7, 3, 3, "#a1301f"); c.line(cx - 1, y + 10, cx - 3, y + 14, RED, 2); c.line(cx + 1, y + 10, cx + 3, y + 13, RED, 2); }
+  },
+};
+const shipCaptain: Outfit = {
+  top: ["#1d3152", "#2b4a78", "#476c9e"], legs: ["#e6dfcc", "#c6bda6"], boots: ["#20202a", "#4a4a58"], collar: ["#d8cfb8", "#fbf6e6"], dress: true,
+  onClothes(c, d, y) {
+    if (d === "down") { c.rect(cx - 1, y + 2, 2, 5, "#fbf6e6"); for (const j of [3, 5, 9, 11]) { c.set(cx - 3, y + j, GOLD); c.set(cx + 2, y + j, GOLD); } }
+    if (d !== "right") for (const x of [cx - 8, cx + 5]) { c.rect(x, y + 1, 3, 1, GOLD); c.rect(x, y + 6, 3, 1, GOLD); }
+  },
+  onHead(c, d, y) {
+    const white = ["#cfc6b0", "#f1ead6", "#fffdf4"];
+    c.rows(cx - 11, y - 3, d === "right"
+      ? ["....llllllllll........", "..llllmmmmmmmmmmm.....", ".llmmmmmmmmmmmmmmmm...", ".mmmmmmmmmmmmmmmmdd...", "...nnnnnnnnnnnnnnn....", "...nnnnnnnnnnnngnn....", "...kkkkkkkkkkkkkkkkk..", ".............kkkkkkkk."]
+      : [".....llllllllllll.....", "..llllllmmmmmmmmmmmm..", ".lllmmmmmmmmmmmmmmmmm.", "..mmmmmmmmmmmmmmmmdd..", "...nnnnnnnnnnnnnnnn...", "...nnnnnnnnnnnnnnnn...", ...(d === "down" ? ["...kkkkkkkkkkkkkkkk...", "....kkkkkkkkkkkkkk...."] : [])],
+    { l: white[2], m: white[1], d: white[0], n: "#1d3152", k: "#20202a", g: GOLD });
+    if (d === "down") { c.rect(cx - 2, y - 1, 4, 4, GOLD); c.rect(cx - 1, y, 2, 2, "#fff0b8"); }
+  },
+};
+const carpenter: Outfit = {
+  top: ["#a8632a", "#d08a3e", "#eab066"], legs: ["#4d6680", "#3a4f66"], boots: brownBoots, collar: ["#a1301f", RED], scarf: false,
+  onClothes(c, d, y) {
+    const [cloth, shade, seam] = ["#a9794a", "#85592f", "#d9ae78"];
+    if (d === "down") { c.rect(cx - 4, y + 3, 8, 11, cloth); c.rect(cx - 4, y + 3, 8, 1, seam); c.rect(cx + 3, y + 4, 1, 10, shade); c.box(cx - 3, y + 8, 6, 4, cloth, shade); c.rect(cx - 1, y + 6, 1, 4, GOLD); }
+    if (d === "right") { c.rect(cx, y + 3, 5, 11, cloth); c.rect(cx, y + 3, 1, 11, shade); }
+    if (d === "up") { c.line(cx - 4, y + 2, cx + 2, y + 7, shade); c.line(cx + 3, y + 2, cx - 3, y + 7, shade); c.rect(cx - 5, y + 7, 10, 1, shade); c.box(cx - 2, y + 7, 4, 3, cloth, shade); }
+  },
+  onHead(c, d, y) {
+    const [dark, middle, light] = ["#5a4636", "#7f6650", "#a68a6e"];
+    c.rows(cx - 11, y - 2, d === "right"
+      ? [".....lllmmmm..........", "...lllmmmmmmmmm.......", "..llmmmmmmmmmmmmm.....", "..lmmmmmmmmmmmmmmmm...", "..dmmmmmmmmmmmmmmmmm..", "...dddddddddddddddddd."]
+      : [".......llllmmmm.......", ".....lllmmmmmmmmm.....", "...lllmmmmmmmmmmmmm...", "..llmmmmmmmmmmmmmmmm..", "..dmmmmmmmmmmmmmmmmd..", d === "down" ? "...dddddddddddddddd..." : "....dddddddddddddd...."], { d: dark, m: middle, l: light });
+    if (d === "down") { c.line(cx + 6, y + 6, cx + 9, y + 2, GOLD, 2); c.set(cx + 9, y + 1, RED); } // a pencil behind the ear
+  },
+};
+
+const people: Record<string, Person> = {
+  "explorer-1": { hair: ["#4a2817", "#74421f", "#a4662f"], skin: ["#d79a6e", "#f3c79b", "#ec9f80"], eyes: "#33404a" },
+  "explorer-2": { hair: ["#2a1c22", "#46303a", "#73505a"], skin: ["#a3683f", "#c88c5c", "#c9704f"], eyes: "#2b2320", longHair: true },
+  "explorer-3": { hair: ["#17141a", "#2d2833", "#514859"], skin: ["#74472b", "#97633f", "#a5604a"], eyes: "#1c1512", beard: true },
+  "explorer-4": { hair: ["#7d2a17", "#b84a2a", "#e08650"], skin: ["#dfa685", "#fbdcc2", "#f0a995"], eyes: "#3d6b3c", bun: "#3b7f84" },
+};
+const travellerClothes: Record<string, Outfit> = {
+  "explorer-1": { top: ["#2c5a62", "#3b7f84", "#62a5a2"], legs: ["#6b5138", "#52402d"], boots: brownBoots, collar: [RED, "#e2694a"], scarf: true },
+  "explorer-2": { top: ["#a4471a", "#dd7a30", "#f0a35a"], legs: ["#4f4a5c", "#3b3746"], boots: brownBoots, collar: ["#d8a83c", "#f3d67a"], scarf: true, dress: true },
+  "explorer-3": { top: ["#8a6a24", "#c39a3c", "#e6c46c"], legs: ["#4d4636", "#3a3428"], boots: brownBoots, collar: ["#2c5a62", "#3b7f84"], scarf: true },
+  "explorer-4": { top: ["#4a3f78", "#6b5da3", "#9489c8"], legs: ["#5c4632", "#47361f"], boots: brownBoots, collar: ["#e3cda3", "#f8ecd0"], scarf: true, dress: true },
+};
 
 export const characterSheets = (): Record<string, Canvas> => ({
-  "explorer-1": sheet({
-    hair: ["#4a2817", "#74421f", "#a4662f"], skin: ["#d79a6e", "#f3c79b", "#ec9f80"], eyes: "#33404a",
-    top: ["#2c5a62", "#3b7f84", "#62a5a2"], legs: ["#6b5138", "#52402d"], boots: ["#4a2a16", "#7d4c28"], scarf: ["#c8432e", "#e2694a"],
-  }),
-  "explorer-2": sheet({
-    hair: ["#2a1c22", "#46303a", "#73505a"], skin: ["#a3683f", "#c88c5c", "#c9704f"], eyes: "#2b2320",
-    top: ["#a4471a", "#dd7a30", "#f0a35a"], legs: ["#4f4a5c", "#3b3746"], boots: ["#4a2a16", "#7d4c28"], scarf: ["#d8a83c", "#f3d67a"], longHair: true, dress: true,
-  }),
-  mira: sheet({
-    hair: ["#9a8d92", "#c9bdbd", "#eee6e0"], skin: ["#d79a6e", "#f6d0a8", "#ec9f80"], eyes: "#3d6b3c",
-    top: ["#4a6b2c", "#6f9440", "#9bbb5d"], legs: ["#5c4632", "#47361f"], boots: ["#4a2a16", "#7d4c28"], scarf: ["#e3cda3", "#f8ecd0"], longHair: true, bun: true, dress: true,
-  }),
+  ...Object.fromEntries(Object.entries(people).map(([id, person]) => [id, personSheet(person)])),
+  ...Object.fromEntries(Object.entries(travellerClothes).map(([id, outfit]) => [`traveller-${id}`, outfitSheet(outfit)])),
+  "outfit-ranger": outfitSheet(forestRanger),
+  "outfit-ninja": outfitSheet(ninja),
+  "outfit-captain": outfitSheet(shipCaptain),
+  "outfit-carpenter": outfitSheet(carpenter),
+  mira: wholeSheet(
+    { hair: ["#9a8d92", "#c9bdbd", "#eee6e0"], skin: ["#d79a6e", "#f6d0a8", "#ec9f80"], eyes: "#3d6b3c", longHair: true, bun: "#d9573d" },
+    { top: ["#4a6b2c", "#6f9440", "#9bbb5d"], legs: ["#5c4632", "#47361f"], boots: brownBoots, collar: ["#e3cda3", "#f8ecd0"], scarf: true, dress: true },
+  ),
 });

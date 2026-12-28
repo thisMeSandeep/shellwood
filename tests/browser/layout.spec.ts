@@ -18,6 +18,11 @@ for (const [width, height] of [[360, 640], [360, 360], [1920, 1080]]) {
     await fits();
     await page.waitForTimeout(400);
     if (shots) await page.screenshot({ path: `${shots}/size-${width}x${height}-map.png` });
+    await page.getByRole("button", { name: "Shop", exact: true }).click();
+    await page.locator(".shop-item", { hasText: "Ninja" }).click();
+    await fits();
+    if (shots) await page.screenshot({ path: `${shots}/size-${width}x${height}-shop.png` });
+    await page.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Stages" }).click();
     await fits();
     await page.getByRole("button", { name: /Where am I/ }).click();

@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { playFootstep } from "../audio/audio.ts";
 import { MAP_HEIGHT, MAP_WIDTH, type Place } from "../content/placeTypes.ts";
+import type { Look } from "../game/shop.ts";
 import { type DirectoryPlace, directoryMap } from "../map/directories.ts";
 import type { Point } from "../map/path.ts";
 import { CharacterSprite, type Row } from "../sprites/CharacterSprite.tsx";
@@ -12,7 +13,7 @@ interface Props {
   directory: string; // the character stands here, and walks when it changes
   visit: string; // a new value moves the character at once, without walking
   showNames: boolean;
-  characterId: string;
+  look: Look;
   happy: boolean;
   children: ReactNode;
 }
@@ -45,7 +46,7 @@ const rowFor = (dx: number, dy: number): Row => (Math.abs(dx) > Math.abs(dy) * 0
 const toward = (value: number, target: number, step: number) => (value < target ? Math.min(target, value + step) : Math.max(target, value - step));
 
 /** The guide and the player at the place. Changing directory in the terminal walks them to its place. */
-export function StageScene({ place: world, doneIds, directory, visit, showNames, characterId, happy, children }: Props) {
+export function StageScene({ place: world, doneIds, directory, visit, showNames, look, happy, children }: Props) {
   const picture = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
   const { path, placeOf } = useMemo(() => directoryMap(world), [world]);
@@ -132,8 +133,8 @@ export function StageScene({ place: world, doneIds, directory, visit, showNames,
             const p = pointAt(v.index, v.lift);
             return <span key={v.label} className={`place-name ${v === place && !moving ? "here" : ""}`} style={{ left: p.x * scale, top: (p.y + 6) * scale }}>{v.label}</span>;
           })}
-          <div className="person" style={put(player)}><CharacterSprite id={characterId} scale={scale} row={pose.row} frame={pose.frame} happy={happy && !moving} /></div>
-          <div className="person" style={put(pose.mira)}><CharacterSprite id="mira" scale={scale} row={pose.miraRow} frame={pose.frame} /></div>
+          <div className="person" style={put(player)}><CharacterSprite look={look} scale={scale} row={pose.row} frame={pose.frame} happy={happy && !moving} /></div>
+          <div className="person" style={put(pose.mira)}><CharacterSprite look="mira" scale={scale} row={pose.miraRow} frame={pose.frame} /></div>
         </div>
       </div>
       {children}

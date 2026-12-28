@@ -1,23 +1,21 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { TopBar } from "../app/TopBar.tsx";
+import { type BarProps, TopBar } from "../app/TopBar.tsx";
 import { playEffect } from "../audio/audio.ts";
 import { places } from "../content/openPlaces.ts";
 import { WORLD_HEIGHT, WORLD_WIDTH, worldPlaces } from "../content/places.ts";
-import type { PlayerRecord, SettingsChange } from "../database/saves.ts";
 import { type StageStates, isFinished, placeStatus } from "../game/progress.ts";
 import { CharacterSprite } from "../sprites/CharacterSprite.tsx";
 
 interface Props {
-  player: PlayerRecord;
+  bar: BarProps;
   states: StageStates;
   justFinished: string | null; // the place that was finished a moment ago
   onEnter: (placeId: string) => void;
-  onSettings: (settings: SettingsChange) => void;
-  onReset: () => void;
 }
 
 /** The world map is plain HTML: one picture with a button for each place. */
-export function WorldScreen({ player, states, justFinished, onEnter, onSettings, onReset }: Props) {
+export function WorldScreen({ bar, states, justFinished, onEnter }: Props) {
+  const { player } = bar;
   const status = worldPlaces.map((_, i) => placeStatus(places, i, states));
   const finishedIndex = worldPlaces.findIndex((p) => p.id === justFinished);
   const unfinished = places.findIndex((p, i) => status[i] === "open" && !isFinished(p, states));
@@ -69,10 +67,10 @@ export function WorldScreen({ player, states, justFinished, onEnter, onSettings,
                 style={{ left: place.x * scale, top: (place.y - 26) * scale, width: 112 * scale, animationDelay: clearing ? "0.6s" : `${-i * 1.7}s` }} />
             );
           })}
-          <span className="world-player" style={{ left: (worldPlaces[here].x + 30) * scale, top: (worldPlaces[here].y + 6) * scale }}><CharacterSprite id={player.characterId} scale={scale / 2 >= 1.5 ? 1.5 : 1} /></span>
+          <span className="world-player" style={{ left: (worldPlaces[here].x + 30) * scale, top: (worldPlaces[here].y + 6) * scale }}><CharacterSprite look={player} scale={scale / 2 >= 1.5 ? 1.5 : 1} /></span>
         </div>
       </div>
-      <TopBar player={player} onSettings={onSettings} onReset={onReset} />
+      <TopBar {...bar} />
       <section className="panel stage-card" aria-live="polite">
         <div>
           <small>{open ? `${done} of ${stages.length} stages complete` : status[index] === "locked" ? `Finish the ${worldPlaces[index - 1].name} first` : "Coming soon"}</small>
