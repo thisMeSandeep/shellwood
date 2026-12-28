@@ -13,6 +13,13 @@ const final = villageStages.at(-1)!;
 const perfect = { hintsUsed: 0, firstTryQuizIds: ["q1", "q2", "q3"] };
 const sum = (items: { points: number; coins: number }[]) => [items.reduce((n, i) => n + i.points, 0), items.reduce((n, i) => n + i.coins, 0)];
 
+it("opens every built place and stage for testing", () => {
+  const states = Object.assign({}, ...places.map((p) => stageStates(p.stages.map((s) => s.id), {}, true)));
+  expect(new Set(Object.values(states).map((s) => (s as { state: string }).state))).toEqual(new Set(["current"]));
+  expect([0, 1, 2, 3].map((i) => placeStatus(places, i, states, true))).toEqual(["open", "open", "open", "comingSoon"]);
+  expect(stageStates(["a", "b"], { b: 3 }, true).b).toEqual({ state: "completed", stars: 3 });
+});
+
 describe("rewards", () => {
   it("pays the full amount for a perfect village", () => {
     expect(sum(earnedRewards(normal, perfect, 1))).toEqual([100, 40]);

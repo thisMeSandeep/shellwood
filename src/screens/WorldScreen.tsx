@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { openAll } from "../app/openAll.ts";
 import { type BarProps, TopBar } from "../app/TopBar.tsx";
 import { playEffect } from "../audio/audio.ts";
 import { places } from "../content/openPlaces.ts";
@@ -16,7 +17,7 @@ interface Props {
 /** The world map is plain HTML: one picture with a button for each place. */
 export function WorldScreen({ bar, states, justFinished, onEnter }: Props) {
   const { player } = bar;
-  const status = worldPlaces.map((_, i) => placeStatus(places, i, states));
+  const status = worldPlaces.map((_, i) => placeStatus(places, i, states, openAll));
   const finishedIndex = worldPlaces.findIndex((p) => p.id === justFinished);
   const unfinished = places.findIndex((p, i) => status[i] === "open" && !isFinished(p, states));
   const here = unfinished >= 0 ? unfinished : places.length - 1; // the character waits at the newest open place
@@ -60,7 +61,7 @@ export function WorldScreen({ bar, states, justFinished, onEnter }: Props) {
             </button>
           ))}
           {worldPlaces.map((place, i) => {
-            const cleared = i === 0 || (places[i - 1] !== undefined && isFinished(places[i - 1], states));
+            const cleared = status[i] === "open" || (places[i - 1] !== undefined && isFinished(places[i - 1], states));
             const clearing = finishedIndex >= 0 && i === finishedIndex + 1; // the clouds leave while the player watches
             return (!cleared || clearing) && (
               <img key={place.id} className={`world-clouds ${clearing ? "clearing" : ""}`} src="./images/clouds.png" alt=""

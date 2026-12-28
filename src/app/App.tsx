@@ -13,6 +13,7 @@ import { MapScreen } from "../screens/MapScreen.tsx";
 import { StartScreen } from "../screens/StartScreen.tsx";
 import { WorldScreen } from "../screens/WorldScreen.tsx";
 import type { FinishedStage } from "../screens/StageScreen.tsx";
+import { openAll } from "./openAll.ts";
 import type { BarProps } from "./TopBar.tsx";
 
 // The shell is large, so it loads only when a stage opens.
@@ -47,7 +48,7 @@ export function App() {
 
   const states = useMemo(() => {
     const stars = Object.fromEntries(progress.map((p) => [p.stageId, p.stars]));
-    return Object.assign({}, ...places.map((p) => stageStates(p.stages.map((s) => s.id), stars))) as StageStates;
+    return Object.assign({}, ...places.map((p) => stageStates(p.stages.map((s) => s.id), stars, openAll))) as StageStates;
   }, [progress]);
 
   const musicVolume = player?.musicVolume ?? 0.3, effectsVolume = player?.effectsVolume ?? 0.6, muted = player?.muted ?? false;

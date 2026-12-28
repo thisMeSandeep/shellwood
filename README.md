@@ -15,6 +15,7 @@ A browser game that teaches Linux commands. Three places are playable from start
 - To add a place: make its folder, add it to `src/content/openPlaces.ts`, and draw its map in `tools/art`.
 - Map objects can appear or disappear when a stage is finished: use `from` and `until` in `layout.ts`.
 - Shop items and prices: `src/content/shop.ts`. Outfits are drawn in `tools/art/characters.ts`.
+- With `npm run dev`, every place and stage is open, for testing. The built game keeps its locks. Add `?locks=1` to the address to see them.
 - It rains on about 1 in 5 visits to a map. Add `?rain=1` or `?rain=0` to the address to choose.
 - To replace any picture, save a PNG with the same name and size in `public/images`. `npm run art` overwrites it.
 - Image and sound sources: `src/content/credits.ts`
