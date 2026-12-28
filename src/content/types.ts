@@ -1,0 +1,43 @@
+import type { Point } from "../map/path.ts";
+
+export interface Stage {
+  id: string; // never change after release; saved progress uses it
+  title: string;
+  command: string; // shown beside the title
+  kind: "normal" | "final";
+  mapPosition: Point;
+  storyLine: string;
+  closingLine?: string;
+  plainPrompt?: boolean; // hide the current directory from the prompt
+  files: Record<string, string>;
+  learn: { lines: string[]; example?: { command: string; output: string }; recap?: { command: string; meaning: string }[] };
+  practice?: { startDirectory: string; steps: PracticeStep[] };
+  task: {
+    startDirectory: string;
+    description: string;
+    hints: string[];
+    checks: Check[];
+    solution: string[]; // used by the automated test
+  };
+  quiz: QuizQuestion[];
+}
+
+export interface PracticeStep {
+  instruction: string;
+  command: string;
+}
+
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export type Check =
+  | { type: "currentDirectory"; path: string }
+  | { type: "exists"; path: string; kind: "file" | "directory" }
+  | { type: "missing"; path: string }
+  | { type: "fileContains"; path: string; text: string }
+  | { type: "commandOutput"; commandName: string; includes: string };

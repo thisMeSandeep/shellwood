@@ -1,0 +1,14 @@
+export const INK = "#3a2216";
+export const leaf = ["#3f4f1c", "#5b7022", "#7a9029", "#98a932", "#b5bf48", "#d3d36b"];
+export const gold = ["#6e4519", "#966420", "#bd8a2c", "#d8a83c", "#ebc658", "#f7e08a"];
+export const bush = ["#2c4522", "#3f612c", "#587c36", "#769a43", "#98b354", "#bccb74"];
+export const wood = ["#4a2a16", "#6b4222", "#8d5c30", "#ad7a45", "#c99a60", "#e0bb83"];
+export const orangeRoof = ["#7a3212", "#a4471a", "#c65f22", "#dd7a30", "#ee9a4c"];
+export const slateRoof = ["#443d3d", "#625a58", "#7d7571", "#968d86", "#afa69c"];
+export const tealRoof = ["#1f3f47", "#2c5a62", "#3b757b", "#539093", "#77aea9"];
+export const plaster = ["#a88e6a", "#cbb38c", "#e2d0ad", "#f1e6cb"];
+export const stone = ["#5b5650", "#7b756c", "#9b948a", "#bab3a6", "#d6d0c2"];
+export const tile = ["#a9774a", "#d3a272", "#e3b684", "#ecc595", "#f4d4a8"];
+export const grass = ["#6d873a", "#7d9642", "#8fa44b", "#a0b257", "#b5c268"];
+export const water = ["#2b6776", "#357781", "#3f848a", "#4d9595", "#6cb0aa", "#b9dcd0"];
+export const window = ["#c98524", "#f0b63c", "#f9d768", "#fdf0a8"];

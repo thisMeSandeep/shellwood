@@ -1,0 +1,60 @@
+import { useEffect, useRef } from "react";
+import type { TimeOfDay } from "../game/timeOfDay.ts";
+import type { StageStates, VillageScene } from "./villageScene.ts";
+
+interface PlaceMapProps {
+  stageStates: StageStates;
+  characterId: string;
+  startStageId: string | null;
+  walkToStageId: string | null;
+  timeOfDay: TimeOfDay;
+  onStageClick: (stageId: string) => void;
+  onWalkFinished: (stageId: string) => void;
+  onStep: () => void;
+  onFail: () => void;
+}
+
+export function PlaceMap(props: PlaceMapProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const scene = useRef<VillageScene | null>(null);
+  const latest = useRef(props);
+  latest.current = props;
+
+  useEffect(() => {
+    let closed = false;
+    const start = async () => {
+      const { createVillageScene } = await import("./villageScene.ts");
+      if (closed || !host.current) return;
+      const created = await createVillageScene(host.current, {
+        characterId: latest.current.characterId,
+        startStageId: latest.current.startStageId,
+        states: latest.current.stageStates,
+        timeOfDay: latest.current.timeOfDay,
+        reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        onStageClick: (id) => latest.current.onStageClick(id),
+        onWalkFinished: (id) => latest.current.onWalkFinished(id),
+        onStep: () => latest.current.onStep(),
+      });
+      if (closed) return created.destroy();
+      scene.current = created;
+      if (latest.current.walkToStageId) created.walkTo(latest.current.walkToStageId);
+    };
+    start().catch((error: unknown) => {
+      console.error("The map could not start", error);
+      if (!closed) latest.current.onFail();
+    });
+    return () => {
+      closed = true;
+      scene.current?.destroy();
+      scene.current = null;
+    };
+  }, []);
+
+  useEffect(() => scene.current?.setStates(props.stageStates), [props.stageStates]);
+  useEffect(() => scene.current?.setTimeOfDay(props.timeOfDay), [props.timeOfDay]);
+  useEffect(() => {
+    if (props.walkToStageId) scene.current?.walkTo(props.walkToStageId);
+  }, [props.walkToStageId]);
+
+  return <div ref={host} className="map-canvas" />;
+}
