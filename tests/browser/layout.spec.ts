@@ -13,6 +13,7 @@ for (const [width, height] of [[360, 640], [360, 360], [1920, 1080]]) {
     await page.getByLabel("Your name").fill("A long name here");
     await fits();
     await page.getByRole("button", { name: "Enter the village" }).click();
+    await page.getByRole("button", { name: "Skip story" }).click();
     await expect(page.locator("canvas")).toBeVisible();
     await page.getByRole("button", { name: "Skip" }).click();
     await fits();
@@ -48,6 +49,7 @@ test("the stage list replaces the map when the map cannot start", async ({ page 
   await page.getByRole("button", { name: "Start" }).click();
   await page.getByLabel("Your name").fill("Asha");
   await page.getByRole("button", { name: "Enter the village" }).click();
+  await page.getByRole("button", { name: "Skip story" }).click();
   await page.getByRole("button", { name: "Skip" }).click();
   await page.getByRole("button", { name: /Where am I/ }).click();
   await expect(page.getByRole("heading", { name: "Mira" })).toBeVisible();
@@ -59,6 +61,7 @@ test("reduced motion moves the character without walking", async ({ page }) => {
   await page.getByRole("button", { name: "Start" }).click();
   await page.getByLabel("Your name").fill("Asha");
   await page.getByRole("button", { name: "Enter the village" }).click();
+  await page.getByRole("button", { name: "Skip story" }).click();
   await expect(page.locator("canvas")).toBeVisible();
   await page.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByRole("button", { name: "Begin" })).toBeEnabled({ timeout: 1000 });

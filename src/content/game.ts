@@ -2,9 +2,8 @@ export const GAME_NAME = "Shellwood";
 export const GAME_TAGLINE = "Learn Linux commands by playing";
 
 export const introduction = [
-  "Welcome, {name}. I am Mira, the guide of this village.",
-  "In this land, everything is controlled by typed commands. Few people still know them.",
-  "Learn them, and you can help every place on the map. Let's start here.",
+  "Here is our village, {name}. I am its guide, and I will stay with you.",
+  "Learn the commands, and you can help every place on the map. Let's start here.",
 ];
 
 /** Mira says this on the world map, when the last place is finished. */

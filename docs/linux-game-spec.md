@@ -48,14 +48,16 @@ The theme is **exploration**. The player is a new explorer who arrives in a land
 
 - The world map shows both names, such as "Village: Navigation". All places are playable in version 1.
 - One guide character, **Mira**, speaks in every stage. She is friendly, patient and brief.
-- Show the story introduction once, after the player is created: 3 short dialogue lines with a Skip button.
+- After the player is created, Mira tells the true story of Linux: 14 lines with 11 moving pictures (`src/content/story.ts`). Each line stays long enough to read, and then the next one comes by itself. The player can press Next, Back, Pause or "Skip story". The last line encourages the player to finish the game, and waits.
+- The start screen has "Hear the story of Linux" for players who already have a game.
+- Every fact in the story must be correct: names, years and quotes.
+- Then show the village introduction once: 2 short dialogue lines with a Skip button.
 - Story text must not delay learning. Use at most 2 story sentences before the first explanation in a stage.
 - The story must never make a command mean something it does not mean in real Linux.
 
 **Introduction**
-1. "Welcome, {name}. I am Mira, the guide of this village."
-2. "In this land, everything is controlled by typed commands. Few people still know them."
-3. "Learn them, and you can help every place on the map. Let's start here."
+1. "Here is our village, {name}. I am its guide, and I will stay with you."
+2. "Learn the commands, and you can help every place on the map. Let's start here."
 
 ## 2. Technology
 
@@ -79,6 +81,7 @@ The build output is static files that work on any static host. A full game engin
 |---|---|
 | Start | "Start" or "Continue" button. This click also allows the browser to play sound. |
 | Create player | Choose the free male or female character and enter a name (1 to 16 characters after trimming). |
+| Story | Mira tells the history of Linux with moving pictures. |
 | World map | Shows all places. Click an open place to enter. |
 | Place map | Path with connected stage points and the player's character. |
 | Stage | Learn, practise, task, quiz and result. |

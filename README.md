@@ -14,6 +14,7 @@ A browser game that teaches Linux commands. All seven places are playable from s
 - Each place has a folder in `src/content` with 3 files: `stages.ts` (text and tasks), `layout.ts` (map positions, used by both the art and the game) and `place.ts` (where `cd` walks to).
 - To add a place: make its folder, add it to `src/content/openPlaces.ts` and `src/content/places.ts` in the same order, and draw its map in `tools/art`.
 - Map objects can appear or disappear when a stage is finished: use `from` and `until` in `layout.ts`.
+- The opening story of Linux: words in `src/content/story.ts`, pictures in `tools/art/story.ts`.
 - Owners and permissions are real inside the game: `src/shell/permissions.ts` guards every file, and `locks` in a stage sets who owns what.
 - Programs that keep running are pretend: `src/shell/processes.ts` has jobs, signals, `ps` and `top`, and `programs` in a stage says what is running and what each script does.
 - Other computers are pretend too: `src/shell/network.ts` has `ping`, `curl`, `ssh` and `scp`, and `network` in a stage lists the computers. The game never contacts a real server.

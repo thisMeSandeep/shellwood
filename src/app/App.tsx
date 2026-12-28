@@ -11,6 +11,7 @@ import { willItRain } from "../game/weather.ts";
 import { CreatePlayer } from "../screens/CreatePlayer.tsx";
 import { MapScreen } from "../screens/MapScreen.tsx";
 import { StartScreen } from "../screens/StartScreen.tsx";
+import { StoryScreen } from "../screens/StoryScreen.tsx";
 import { WorldScreen } from "../screens/WorldScreen.tsx";
 import type { FinishedStage } from "../screens/StageScreen.tsx";
 import { openAll } from "./openAll.ts";
@@ -20,7 +21,7 @@ import type { BarProps } from "./TopBar.tsx";
 const loadStageScreen = () => import("../screens/StageScreen.tsx");
 const StageScreen = lazy(() => loadStageScreen().then((m) => ({ default: m.StageScreen })));
 
-type Screen = { name: "start" } | { name: "create" } | { name: "map"; placeId: string; intro: boolean; from: string | null; next: string | null; justDone: string | null } | { name: "stage"; id: string } | { name: "world"; justFinished: string | null };
+type Screen = { name: "start" } | { name: "create" } | { name: "story"; isNew: boolean } | { name: "map"; placeId: string; intro: boolean; from: string | null; next: string | null; justDone: string | null } | { name: "stage"; id: string } | { name: "world"; justFinished: string | null };
 
 const allStages = places.flatMap((p) => p.stages);
 const placeOfStage = (id: string) => places.find((p) => p.stages.some((s) => s.id === id))!;
@@ -57,7 +58,7 @@ export function App() {
   const timeOfDay = player?.timeOfDay ?? "automatic";
   useEffect(() => {
     if (screen.name === "start" || screen.name === "create") return;
-    playMapMusic(lightAt(timeOfDay).glow > 0.5, screen.name === "stage", raining && screen.name === "map");
+    playMapMusic(screen.name === "story" || lightAt(timeOfDay).glow > 0.5, screen.name === "stage", raining && screen.name === "map");
     if (screen.name === "map") void loadStageScreen();
   }, [screen.name, timeOfDay, raining]);
 
@@ -70,7 +71,7 @@ export function App() {
     setProgress([]);
     setOwned([]);
     savePlayer(created).then(() => navigator.storage?.persist?.()).catch(failSave);
-    setScreen({ name: "map", placeId: "village", intro: true, from: null, next: null, justDone: null });
+    setScreen({ name: "story", isNew: true });
   };
 
   const changeSettings = (settings: SettingsChange) => {
@@ -145,9 +146,12 @@ export function App() {
         <StartScreen ready={loaded} playerName={player?.name ?? null} onStart={() => {
           playEffect("click");
           setScreen(player ? { name: "world", justFinished: null } : { name: "create" });
-        }} />
+        }} onStory={() => { playEffect("click"); setScreen({ name: "story", isNew: false }); }} />
       )}
       {screen.name === "create" && <CreatePlayer onCreate={create} />}
+      {screen.name === "story" && player && (
+        <StoryScreen player={player} onDone={() => setScreen(screen.isNew ? { name: "map", placeId: "village", intro: true, from: null, next: null, justDone: null } : { name: "world", justFinished: null })} />
+      )}
       {screen.name === "world" && bar && (
         <WorldScreen bar={bar} states={states} justFinished={screen.justFinished}
           onEnter={(placeId) => { setRaining(willItRain()); setScreen({ name: "map", placeId, intro: false, from: standingIn(placeId), next: null, justDone: null }); }} />

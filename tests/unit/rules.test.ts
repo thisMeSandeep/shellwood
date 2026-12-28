@@ -1,4 +1,6 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { readingTime, story } from "../../src/content/story.ts";
 import { villageStages } from "../../src/content/village/stages.ts";
 import { placeStatus, stageStates } from "../../src/game/progress.ts";
 import { places } from "../../src/content/openPlaces.ts";
@@ -101,4 +103,13 @@ it("rains in about one visit of five, and never with reduced motion", () => {
   expect(willItRain("?rain=1", 0.9, false)).toBe(true);
   expect(willItRain("?rain=0", 0, false)).toBe(false);
   expect(willItRain("?rain=1", 0, true)).toBe(false);
+});
+
+it("tells the story of Linux with pictures, short lines and enough time to read", () => {
+  for (const { picture, text } of story) {
+    for (const n of [1, 2, 3]) expect(existsSync(`public/images/story-${picture.name}-${n}.png`)).toBe(true);
+    expect(text.length).toBeLessThanOrEqual(215);
+    expect(text.split(" ").length / (readingTime(text) / 60)).toBeLessThan(170); // words in a minute
+  }
+  expect(story.at(-1)!.text).toContain("I believe in you");
 });

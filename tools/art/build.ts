@@ -13,6 +13,7 @@ import { markerImages } from "./markers.ts";
 import { natureImages } from "./nature.ts";
 import { powerGround, powerImages } from "./power.ts";
 import { smallImages } from "./small.ts";
+import { storyImages } from "./story.ts";
 import { workshopGround, workshopImages } from "./workshop.ts";
 import { world } from "./world.ts";
 
@@ -21,7 +22,7 @@ mkdirSync(out, { recursive: true });
 const save = (name: string, image: Canvas) => writeFileSync(new URL(`${name}.png`, out), image.toPng());
 
 const objectImages = { ...natureImages(), ...smallImages(), ...buildingImages(), ...workshopImages(), ...libraryImages(), ...factoryImages(), ...castleImages(), ...powerImages(), ...harbourImages() };
-for (const [name, image] of Object.entries({ ...objectImages, ...markerImages(), ...characterSheets() })) save(name, image);
+for (const [name, image] of Object.entries({ ...objectImages, ...markerImages(), ...characterSheets(), ...storyImages() })) save(name, image);
 
 save("world", world());
 const ground = villageGround();

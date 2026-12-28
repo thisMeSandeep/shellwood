@@ -14,6 +14,7 @@ export async function start(page: Page, name = "Asha") {
   await page.getByRole("button", { name: "Start" }).click();
   await page.getByLabel("Your name").fill(name);
   await page.getByRole("button", { name: "Enter the village" }).click();
+  await page.getByRole("button", { name: "Skip story" }).click();
 }
 
 /** Starts a game that already has finished stages, points and coins. Ends on the world map. */

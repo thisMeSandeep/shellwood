@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { introduction } from "../../src/content/game.ts";
+import { story } from "../../src/content/story.ts";
 import { village } from "../../src/content/village/place.ts";
 import { playStages, shot, start, startWith, type, watch } from "./helpers.ts";
 
@@ -11,8 +13,8 @@ test("a new player starts the village, and progress survives a refresh", async (
   await page.getByLabel("Your name").fill("Asha");
   await shot(page, "02-create");
   await page.getByRole("button", { name: "Enter the village" }).click();
+  await page.getByRole("button", { name: "Skip story" }).click();
   await expect(page.locator("canvas")).toBeVisible();
-  await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Let's go" }).click();
   await playStages(page, village, village.stages.slice(0, 3), "Your password");
@@ -67,7 +69,8 @@ test("a stage can be reached and played with the keyboard only", async ({ page }
   await page.getByRole("button", { name: "Start" }).press("Enter");
   await page.keyboard.type("Ravi");
   await page.keyboard.press("Enter");
-  for (let i = 0; i < 3; i++) { await expect(page.locator(".map-dialogue .button").first()).toBeFocused(); await page.keyboard.press("Enter"); }
+  await expect(page.locator(".story")).toBeVisible();
+  for (let i = 0; i < story.length + introduction.length; i++) { await expect(page.locator(".map-dialogue .button").first()).toBeFocused(); await page.keyboard.press("Enter"); }
   await page.getByRole("button", { name: "Stages" }).press("Enter");
   await page.getByRole("button", { name: /Where am I/ }).press("Enter");
   await expect(page.locator(".speech .button").first()).toBeFocused();

@@ -371,3 +371,15 @@ export const characterSheets = (): Record<string, Canvas> => ({
     { top: ["#4a6b2c", "#6f9440", "#9bbb5d"], legs: ["#5c4632", "#47361f"], boots: brownBoots, collar: ["#e3cda3", "#f8ecd0"], scarf: true, dress: true },
   ),
 });
+
+/** One standing figure for the story pictures. "hair" and "top" go from dark to light. */
+export function figure(look: { hair: Person["hair"]; top: Outfit["top"]; legs?: Outfit["legs"]; beard?: boolean; longHair?: boolean; glasses?: boolean; skin?: Person["skin"] }, direction: Direction, step = 0): Canvas {
+  const c = new Canvas(FRAME_WIDTH, FRAME_HEIGHT);
+  const person: Person = { hair: look.hair, skin: look.skin ?? ["#d79a6e", "#f3c79b", "#ec9f80"], eyes: "#33404a", beard: look.beard, longHair: look.longHair };
+  const outfit: Outfit = { top: look.top, legs: look.legs ?? ["#4c5563", "#39414d"], boots: brownBoots, collar: [look.top[0], look.top[2]], scarf: false };
+  drawClothes(c, outfit, direction, step); drawPerson(c, person, direction, step); drawTop(c, outfit, direction, step);
+  if (look.glasses && direction === "down") { for (const x of [cx - 6, cx + 1]) c.box(x, 14, 5, 5, "#dff3f5", "#3b3b48"); c.rect(cx - 1, 16, 2, 1, "#3b3b48"); for (const x of [cx - 4, cx + 3]) c.rect(x, 16, 1, 2, "#33404a"); }
+  if (look.glasses && direction === "right") { c.rect(cx - 2, 16, 8, 1, "#3b3b48"); c.box(cx + 2, 14, 5, 5, "#dff3f5", "#3b3b48"); c.rect(cx + 4, 16, 1, 2, "#33404a"); }
+  c.outline(INK);
+  return c;
+}
