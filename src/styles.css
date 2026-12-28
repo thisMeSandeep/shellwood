@@ -131,7 +131,7 @@ input[type="range"], input[type="radio"] { accent-color: var(--orange); }
 
 /* World map */
 .world-screen { position: relative; height: var(--app-height); background: #2b6776; }
-.world-scroll { display: grid; height: 100%; overflow: auto; place-items: safe center; }
+.world-scroll { isolation: isolate; display: grid; height: 100%; overflow: auto; place-items: safe center; }
 .world { position: relative; image-rendering: pixelated; }
 .world-picture { position: absolute; inset: 0; width: 100%; height: 100%; }
 .world-clouds { position: absolute; translate: -50% -50%; pointer-events: none; animation: drift 9s ease-in-out infinite alternate; }

@@ -10,7 +10,8 @@ A free 2D browser game for learning Linux commands. Each module is a place on a 
 
 ### In version 1
 
-- World map with 7 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 7 stages), the **Library** (Reading and Searching, 7 stages), the **Factory** (Pipes and Text, 8 stages), the **Castle** (Permissions, 6 stages) and the **Power Station** (Processes, 6 stages) can be played. The Harbour is shown as "Coming soon".
+- World map with 7 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 7 stages), the **Library** (Reading and Searching, 7 stages), the **Factory** (Pipes and Text, 8 stages), the **Castle** (Permissions, 6 stages), the **Power Station** (Processes, 6 stages) and the **Harbour** (Networking, 6 stages) can all be played.
+- An ending: when all places are finished, Mira says goodbye on the world map and shows the title, level and stars.
 - A place opens when the place before it is finished. Clouds cover the places that are not open.
 - Each place has its own map, which changes after every finished stage.
 - Character selection and naming.
@@ -45,7 +46,7 @@ The theme is **exploration**. The player is a new explorer who arrives in a land
 | 6 | Power Station | Processes | Some machines will not stop |
 | 7 | Harbour | Networking | Ships cannot contact other harbours |
 
-- The world map shows both names, such as "Village: Navigation". All places except the Harbour are playable in version 1.
+- The world map shows both names, such as "Village: Navigation". All places are playable in version 1.
 - One guide character, **Mira**, speaks in every stage. She is friendly, patient and brief.
 - Show the story introduction once, after the player is created: 3 short dialogue lines with a Skip button.
 - Story text must not delay learning. Use at most 2 story sentences before the first explanation in a stage.
@@ -187,7 +188,7 @@ learn -> practise -> task -> quiz -> result
 | Result | Shows stars, points and coins earned, then returns to the place map. |
 
 - The upper part of the screen shows a 2D scene with the guide and dialogue box. The lower part shows the terminal.
-- When the current directory changes, the character and Mira walk to that directory's place in the scene. Its name appears on the ground after it has been visited, so names are not given away. Stage 1 shows no names. The places are listed in `src/content/villagePlaces.ts`.
+- When the current directory changes, the character and Mira walk to that directory's place in the scene. Its name appears on the ground after it has been visited, so names are not given away. Stage 1 shows no names. After `ssh`, they walk to the place of the other computer. The places are listed in `src/content/villagePlaces.ts`.
 - The filesystem is recreated at the start of practise and at the start of the task.
 - A **Reset** button recreates the filesystem during a step. It has no penalty.
 - The final stage of a place has no practise step and no quiz.
@@ -201,7 +202,7 @@ Build it as a plain React component: a scrollable output area and a real HTML `<
 
 Required:
 
-- Prompt that shows the current directory, such as `player:~/village$`
+- Prompt that shows the current directory, such as `player:~/village$`. On another computer it also shows the name, such as `player@lighthouse:~$`
 - Up and Down arrows for command history
 - Tab completion for file and directory names
 - `Ctrl+L` and `clear` to clear the output
@@ -225,6 +226,7 @@ interface ShellResult {
   key?: Key; // the key that ended or paused the program in front
   program?: string; // the name of that program
   notice?: string; // news about background jobs
+  host?: string; // the other computer where the player is now, after ssh
 }
 
 interface GameShell {
@@ -240,6 +242,7 @@ interface GameShell {
   readFile(path: string): Promise<string>;
   lockOf(path: string): Promise<Lock>; // owner, group and permissions
   complete(line: string): Promise<{ line: string; options: string[] }>; // for the Tab key
+  on(computer: string): GameShell; // the shell of another computer
 }
 ```
 
@@ -308,6 +311,7 @@ interface Stage {
   files: Record<string, string>; // absolute path -> content
   locks?: Record<string, string>; // absolute path -> "owner:group rw-r--r--"
   programs?: Programs; // the processes that are running, and what each script does
+  network?: Network; // the other computers, with their addresses, pages and files
   learn: { lines: string[]; example?: { command: string; output: string; directory?: string } };
   practice?: { startDirectory: string; steps: PracticeStep[] };
   task: {
@@ -343,7 +347,7 @@ type Check =
   | { type: "process"; name: string; running: boolean; background?: boolean }
   | { type: "key"; key: "Ctrl+C" | "Ctrl+Z" | "q"; program: string } // the key that ended or paused a program
   | { type: "lock"; path: string; owner?: string; letters?: string } // "?" in letters stands for any letter
-  | { type: "file"; path: string; includes?: string[]; excludes?: string[]; exactly?: string } // what is in a file
+  | { type: "file"; on?: string; path: string; includes?: string[]; excludes?: string[]; exactly?: string } // what is in a file, here or "on" another computer
   | { type: "output"; includes?: string[]; excludes?: string[]; exactly?: string }; // any command that prints the answer
 ```
 
@@ -408,7 +412,7 @@ Save the best star result.
 | 17 to 27 | Trailblazer |
 | 28 and above | Master Explorer |
 
-- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. Perfect play in all six places gives 7,350 points (level 30, Master Explorer) and 3,135 coins.
+- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. Perfect play in all seven places gives 9,100 points (level 37, Master Explorer) and 3,885 coins.
 - Show a short message with sound when the title changes.
 - Points never decrease. Coins decrease only through the shop.
 
@@ -429,6 +433,7 @@ Save the best star result.
 | Engineer | Outfit | 350, on sale after the Factory is finished |
 | Knight | Outfit | 400, on sale after the Castle is finished |
 | Inventor | Outfit | 450, on sale after the Power Station is finished |
+| Pirate | Outfit | 500, on sale after the Harbour is finished |
 
 - Both free characters are owned from the start, so the player can switch between them.
 - Every outfit works with every character.
@@ -436,7 +441,7 @@ Save the best star result.
 - Show a preview before purchase and ask for confirmation.
 - If the player has too few coins, disable the button and show how many more are needed.
 - A bought item is put on at once.
-- All items cost 2,550 coins, and the first six places pay at most 3,135. Each later module can add its own outfit.
+- All items cost 3,050 coins, and the seven places pay at most 3,885.
 
 ## 8. Saved data
 
@@ -616,7 +621,7 @@ After stage 5, Mira says: "You found it. You can now find your way anywhere in t
 - Every outfit has one sheet that fits every character, except Traveller Clothes, which have a colour for each character. All sheets must use the same frame size, order and position.
 - Animations: idle and walk in 4 directions. For celebrate, move the idle image up and down in code.
 - The shop and character screens show the same sprite sheets as layered images with CSS, not PixiJS.
-- Version 1 has 4 character sheets, 12 outfit sheets, 1 guide, 1 world map and 6 place map backgrounds.
+- Version 1 has 4 character sheets, 13 outfit sheets, 1 guide, 1 world map and 7 place map backgrounds.
 - The place map also needs separate images for its trees, buildings and lamps, plus small images for a leaf, bird, smoke and water movement. The lamp glow is made in code.
 - Draw all images in daylight, without lamp glow. The game adds night colours itself.
 - Use `image-rendering: pixelated` for sprites outside PixiJS, and scale sprites by whole numbers.
@@ -679,7 +684,7 @@ Do not play the error sound for failed terminal commands. Errors are a normal pa
 - Never show a state by colour alone; also use an icon or text.
 - Support widths from 360 px. On phones, the scene becomes smaller and the terminal keeps most of the space.
 - When the phone keyboard is open, the task description, the latest output and the input must all stay visible.
-- On phones, show a row of buttons above the keyboard for `Tab`, `Up`, `/`, `-`, `.`, `~`, `|`, `>` and `&`.
+- On phones, show a row of buttons above the keyboard for `Tab`, `Up`, `/`, `-`, `.`, `~`, `|`, `>` and `&`. In stages with other computers, `@` and `:` take the places of `~` and `&`.
 - Turn off automatic capital letters, autocorrect and spell check on the terminal input.
 
 ## 13. Folder structure
@@ -723,7 +728,7 @@ Play stages 1 to 5 after step 3, before spending time on art. If learning is not
 
 ## 15. Done when
 
-- A new player can create a character and finish all stages of the Village, the Workshop, the Library, the Factory, the Castle and the Power Station.
+- A new player can create a character and finish all stages of the Village, the Workshop, the Library, the Factory, the Castle, the Power Station and the Harbour.
 - After a page refresh, name, progress, coins, inventory and selected outfit are unchanged.
 - Each task accepts different correct solutions, such as `cd village/market` or two separate `cd` commands.
 - Replaying a perfect stage gives no more coins. Replaying an imperfect stage can pay only the missing rewards.

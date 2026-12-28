@@ -1,4 +1,5 @@
 import type { Point } from "../map/path.ts";
+import type { Network } from "../shell/network.ts";
 import type { Key, Programs } from "../shell/processes.ts";
 
 export interface Stage {
@@ -13,6 +14,7 @@ export interface Stage {
   files: Record<string, string>;
   locks?: Record<string, string>; // owner, group and permissions of some paths, such as "rosa:cooks rw-r-----"
   programs?: Programs; // what is running, and what the scripts do
+  network?: Network; // the other computers
   learn: { lines: string[]; example?: Example; recap?: { command: string; meaning: string }[] };
   practice?: { startDirectory: string; steps: PracticeStep[] };
   task: {
@@ -53,8 +55,8 @@ export type Check =
   | { type: "exists"; path: string; kind: "file" | "directory" }
   | { type: "missing"; path: string }
   | { type: "fileContains"; path: string; text: string }
-  /** Looks at a file. Spaces and empty lines at its start and end do not matter. */
-  | { type: "file"; path: string; includes?: string[]; excludes?: string[]; exactly?: string }
+  /** Looks at a file, here or on another computer. Spaces and empty lines at its start and end do not matter. */
+  | { type: "file"; on?: string; path: string; includes?: string[]; excludes?: string[]; exactly?: string }
   /** Looks at the owner and the permissions. "?" stands for any letter, as in "rwx??????". */
   | { type: "lock"; path: string; owner?: string; letters?: string }
   /** Looks at a program by its name: is it running, and in the background? */

@@ -10,7 +10,7 @@ This is the full list of what the game teaches: 7 modules, 45 stages. Each modul
 | 4 | Factory | Pipes and Text | 8 | `echo` `>` `>>` `\|` `wc` `sort` `uniq` `cut` | **Built** |
 | 5 | Castle | Permissions | 6 | `ls -l` `chmod` `whoami` `groups` `chown` `sudo` | **Built** |
 | 6 | Power Station | Processes | 6 | `ps` `top` `&` `jobs` `fg` `bg` `kill` | **Built** |
-| 7 | Harbour | Networking | 6 | `hostname` `ip` `ping` `curl` `ssh` `scp` | Planned |
+| 7 | Harbour | Networking | 6 | `hostname` `ip` `ping` `curl` `ssh` `scp` | **Built** |
 
 **Shell support** says whether the simulated shell (`just-bash` 3.6.5) can already run the commands:
 
@@ -140,16 +140,18 @@ On the map, the control board wakes up, the meter falls to green, the bell stops
 
 **Problem:** Ships cannot contact other harbours.
 **After this module the player can** check a connection, download a file, and work on another computer.
-**Shell support:** Simulate. Only `hostname` exists. All addresses and computers are pretend, and the game never contacts a real server.
+**Shell support:** Built. The game has its own small network. Every computer in it has an address and its own files, and nothing ever leaves the game. `ping` prints while it runs, and `Ctrl+C` stops it. After `ssh`, the prompt shows the other computer, and the player walks there on the map.
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|
-| 1. Name and address | `hostname`, `ip addr` | Every computer on a network has a name and an address | Find this harbour's address |
-| 2. Can you hear me? | `ping -c 3 name` | Checking whether another computer answers | Find the harbour that does not answer |
-| 3. Fetch a message | `curl address`, `curl -o file address` | Getting something from a server, and saving it | Download the weather report |
-| 4. Visit another harbour | `ssh user@name`, `exit` | Working on another computer. The prompt shows which computer you are on. | Read a file on the lighthouse computer |
-| 5. Send the cargo | `scp file user@name:path`, `scp user@name:file .` | Copying files between computers, in both directions | Send the ship list to the next harbour |
-| 6. Reconnect the harbours | Final task | | Find the broken connection, repair its file and confirm that it answers |
+| 1. Name and address | `hostname`, `ip addr` | Every computer on a network has a name and an address | Write this harbour's address on the sign |
+| 2. Can you hear me? | `ping`, `ping -c 3 name` | Checking whether another computer answers, and reading the packet loss | Find the harbour that does not answer |
+| 3. Fetch a message | `curl address`, `curl -o file address` | Getting something from a server, and saving it | Download tomorrow's weather report |
+| 4. Visit another harbour | `ssh user@name`, `exit` | Working on another computer. The prompt shows which computer you are on. | Find a code word on the lighthouse computer, and write it into a file at home |
+| 5. Send the cargo | `scp file user@name:path`, `scp user@name:file .` | Copying files between computers, in both directions | Send the ship list to the north harbour, and bring its cargo list back |
+| 6. Reconnect the harbours | Final task | | Find the silent harbour, read the help page, repair a file on the lighthouse and confirm that the harbour answers |
+
+On the map, the sign shows the address, the tower sends signals, the storm sign becomes a sun, the lighthouse shines, the ship is loaded, and at the end the harbour hall and the other islands light up. Then Mira says goodbye on the world map.
 
 ---
 
@@ -169,10 +171,6 @@ All of them work from the first stage.
 
 ## Not taught
 
-- **Text editors** (`nano`, `vim`): the terminal cannot show full-screen programs. `top` is a fixed picture of one moment for the same reason.
+- **Text editors** (`nano`, `vim`): the terminal cannot edit text on the full screen. `top` is the only program that fills it.
 - **Installing software** (`apt`, `dnf`): it differs between Linux systems.
 - **Shell scripting, `sed` and `awk`**: these fit a later advanced course.
-
-## Order of work
-
-1. Build the Harbour. It needs pretend computers and addresses.

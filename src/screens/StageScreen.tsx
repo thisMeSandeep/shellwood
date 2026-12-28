@@ -50,7 +50,7 @@ export function StageScreen({ place, doneIds, stage, number, player, alreadyComp
   // A new shell for each part, and again after every reset
   const shell = useMemo(() => {
     void resets;
-    return createGameShell(stage.files, part === "learn" ? HOME : startDirectory, stage.locks, stage.programs);
+    return createGameShell(stage.files, part === "learn" ? HOME : startDirectory, stage.locks, stage.programs, stage.network);
   }, [stage, part, startDirectory, resets]);
   useEffect(() => () => shell.stopAll(), [shell]);
 
@@ -73,7 +73,7 @@ export function StageScreen({ place, doneIds, stage, number, player, alreadyComp
   };
 
   const commandFinished = async (outcome: ShellResult) => {
-    setCwd(outcome.cwd);
+    setCwd(outcome.host ? `${outcome.host}:${outcome.cwd}` : outcome.cwd);
     if (step === "practise" && practised < practice.length && practiceStepDone(practice[practised], outcome)) {
       setPractised(practised + 1);
       playEffect("success");
@@ -134,7 +134,7 @@ export function StageScreen({ place, doneIds, stage, number, player, alreadyComp
   if (step === "task") {
     speech = <>
       <p><RichText text={stage.task.description} /></p>
-      {taskDone ? <><p className="good">That's it. Task complete.</p>{stage.task.discovery && <p>{stage.task.discovery}</p>}</>
+      {taskDone ? <><p className="good">That's it. Task complete.</p>{stage.task.discovery && <p><RichText text={stage.task.discovery} name={player.name} /></p>}</>
         : stage.task.hints.slice(0, hints).map((hint, i) => <p key={hint} className="hint"><strong>Hint {i + 1}:</strong> <RichText text={hint} /></p>)}
     </>;
     actions = taskDone ? next(stage.quiz.length ? "Go to the quiz" : "Finish", goNext)
@@ -144,7 +144,7 @@ export function StageScreen({ place, doneIds, stage, number, player, alreadyComp
   }
 
   if (step === "practise" || step === "task") {
-    work = <Terminal key={`${step}-${resets}`} shell={shell} plainPrompt={stage.plainPrompt}
+    work = <Terminal key={`${step}-${resets}`} shell={shell} plainPrompt={stage.plainPrompt} network={Boolean(stage.network)}
       finished={step === "task" ? taskDone : practised === practice.length} onResult={(r) => void commandFinished(r)} />;
   }
 

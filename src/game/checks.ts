@@ -32,8 +32,10 @@ export async function checkPasses(check: Check, shell: GameShell, result: ShellR
         && result.stdout.includes(check.includes);
     case "output":
       return result.exitCode === 0 && matches(result.stdout, check);
-    case "file":
-      return (await shell.exists(check.path)) && !(await shell.isDirectory(check.path)) && matches(await shell.readFile(check.path), check);
+    case "file": {
+      const computer = check.on ? shell.on(check.on) : shell;
+      return (await computer.exists(check.path)) && !(await computer.isDirectory(check.path)) && matches(await computer.readFile(check.path), check);
+    }
   }
 }
 

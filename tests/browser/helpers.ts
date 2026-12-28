@@ -72,6 +72,7 @@ export async function playStage(page: Page, stage: Stage, label: string, wrongFi
     await expect(page.locator(".typed", { hasText: command }).last()).toBeVisible();
   }
   await expect(page.getByText("Task complete")).toBeVisible();
+  await expect(page.locator(".speech")).not.toContainText("{");
   await expect(page.locator(".scene-world")).toHaveAttribute("data-walking", "false");
   await shot(page, `${label}-task`);
   await page.getByRole("button", { name: /Go to the quiz|Finish/ }).click();

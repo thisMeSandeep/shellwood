@@ -1,10 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { openAll } from "../app/openAll.ts";
+import { RichText } from "../app/RichText.tsx";
 import { type BarProps, TopBar } from "../app/TopBar.tsx";
 import { playEffect } from "../audio/audio.ts";
+import { farewell } from "../content/game.ts";
 import { places } from "../content/openPlaces.ts";
 import { WORLD_HEIGHT, WORLD_WIDTH, worldPlaces } from "../content/places.ts";
 import { type StageStates, isFinished, placeStatus } from "../game/progress.ts";
+import { levelFor, titleFor } from "../game/rewards.ts";
 import { CharacterSprite } from "../sprites/CharacterSprite.tsx";
 
 interface Props {
@@ -25,7 +28,9 @@ export function WorldScreen({ bar, states, justFinished, onEnter }: Props) {
   const selected = worldPlaces[index], open = status[index] === "open";
   const [scale, setScale] = useState(2);
   const host = useRef<HTMLDivElement>(null);
-  const stages = places[index]?.stages ?? [];
+  const { stages } = places[index];
+  const everything = places.flatMap((p) => p.stages);
+  const [goodbye, setGoodbye] = useState(justFinished === places.at(-1)!.id && places.every((p) => isFinished(p, states)) ? 0 : -1);
   const done = stages.filter((s) => states[s.id].state === "completed").length;
 
   useLayoutEffect(() => {
@@ -57,11 +62,11 @@ export function WorldScreen({ bar, states, justFinished, onEnter }: Props) {
               style={{ left: place.x * scale, top: (place.y - 46) * scale, width: 76 * scale, paddingTop: 48 * scale }}
               onClick={() => { playEffect(status[i] === "open" ? "click" : "locked"); setIndex(i); }}
               onDoubleClick={() => { if (status[i] === "open") onEnter(place.id); }}>
-              <span className="world-label"><strong>{place.name}: {place.module}</strong>{status[i] !== "open" && <small><i className="icon lock" aria-hidden="true" />{status[i] === "locked" ? "Locked" : "Coming soon"}</small>}</span>
+              <span className="world-label"><strong>{place.name}: {place.module}</strong>{status[i] !== "open" && <small><i className="icon lock" aria-hidden="true" />Locked</small>}</span>
             </button>
           ))}
           {worldPlaces.map((place, i) => {
-            const cleared = status[i] === "open" || (places[i - 1] !== undefined && isFinished(places[i - 1], states));
+            const cleared = status[i] === "open";
             const clearing = finishedIndex >= 0 && i === finishedIndex + 1; // the clouds leave while the player watches
             return (!cleared || clearing) && (
               <img key={place.id} className={`world-clouds ${clearing ? "clearing" : ""}`} src="./images/clouds.png" alt=""
@@ -72,16 +77,28 @@ export function WorldScreen({ bar, states, justFinished, onEnter }: Props) {
         </div>
       </div>
       <TopBar {...bar} />
-      <section className="panel stage-card" aria-live="polite">
+      {goodbye >= 0 ? (
+        <section className="panel dialogue map-dialogue" aria-live="polite">
+          <span className="portrait"><CharacterSprite look="mira" scale={4} /></span>
+          <div>
+            <h2>Mira</h2>
+            <p><RichText text={farewell[goodbye]} name={player.name} /></p>
+            {goodbye === farewell.length - 1 && <p className="good">{titleFor(player.points)}, level {levelFor(player.points)}: {everything.length} stages and {everything.reduce((n, s) => n + states[s.id].stars, 0)} of {everything.length * 3} stars</p>}
+            <div className="actions">
+              <button key={goodbye} className="button" autoFocus onClick={() => { playEffect("click"); setGoodbye(goodbye + 1 < farewell.length ? goodbye + 1 : -1); }}>{goodbye + 1 < farewell.length ? "Next" : "Goodbye, Mira"}</button>
+            </div>
+          </div>
+        </section>
+      ) : <section className="panel stage-card" aria-live="polite">
         <div>
-          <small>{open ? `${done} of ${stages.length} stages complete` : status[index] === "locked" ? `Finish the ${worldPlaces[index - 1].name} first` : "Coming soon"}</small>
+          <small>{open ? `${done} of ${stages.length} stages complete` : `Finish the ${worldPlaces[index - 1].name} first`}</small>
           <h2>{selected.name}: {selected.module}</h2>
           <p>{selected.problem}</p>
         </div>
         {open
           ? <button className="button large" autoFocus onClick={() => { playEffect("click"); onEnter(selected.id); }}>Enter</button>
           : <button className="button plain" onClick={() => setIndex(here)}>Back to the {worldPlaces[here].name}</button>}
-      </section>
+      </section>}
     </main>
   );
 }

@@ -302,6 +302,28 @@ const knight: Outfit = {
   },
 };
 
+const pirate: Outfit = {
+  top: ["#b9ae98", "#f3ead6", "#fffaf0"], legs: ["#3a2f45", "#2a2233"], boots: ["#2b1a12", "#5a3a22"], collar: ["#b9ae98", "#fffaf0"], scarf: false,
+  onClothes(c, d, y) {
+    const [stripe, coat, trim, shade] = ["#c23b3b", "#7a2436", "#e0b23c", "#5a1826"];
+    // A striped shirt under an open red coat, with a wide belt
+    if (d === "down") {
+      for (const dy of [1, 3, 5]) c.rect(cx - 2, y + dy, 5, 1, stripe);
+      c.rect(cx - 5, y, 3, 13, coat); c.rect(cx + 3, y, 2, 13, shade); c.rect(cx - 3, y, 1, 13, trim); c.rect(cx + 3, y, 1, 13, trim);
+      c.rect(cx - 3, y + 7, 7, 2, "#2b1a12"); c.rect(cx - 1, y + 7, 3, 2, trim);
+    }
+    if (d === "right") { c.rect(cx - 4, y, 6, 13, coat); c.rect(cx + 2, y + 1, 2, 1, stripe); c.rect(cx + 2, y + 3, 2, 1, stripe); c.rect(cx + 2, y + 5, 2, 1, stripe); c.rect(cx + 1, y, 1, 13, trim); c.rect(cx - 4, y + 7, 8, 2, "#2b1a12"); }
+    if (d === "up") { c.rect(cx - 5, y, 10, 13, coat); c.rect(cx, y + 8, 1, 5, shade); c.rect(cx - 5, y + 12, 10, 1, trim); c.rect(cx - 5, y + 7, 10, 1, "#2b1a12"); }
+  },
+  onHead(c, d, y) {
+    // A black hat with a golden edge and a small skull, and an eye patch
+    const [hat, light, trim] = ["#2a2430", "#453c50", "#e0b23c"], mid = d === "right" ? cx - 1 : cx - 0.5;
+    c.ellipse(mid, y - 1, 7, 5, hat); c.rect(mid - 6, y - 4, 9, 1, light);
+    c.polygon([[mid - 11, y - 1], [mid - 7, y - 3], [mid + 7, y - 3], [mid + 11, y - 1], [mid + 8, y + 3], [mid - 8, y + 3]], hat);
+    c.rect(mid - 8, y + 3, 17, 1, trim); for (const s of [-1, 1]) { c.set(mid + s * 9, y + 2, trim); c.set(mid + s * 10, y + 1, trim); c.set(mid + s * 11, y, trim); }
+    if (d === "down") { c.rect(mid - 2, y - 3, 5, 3, "#fffaf0"); c.rect(mid - 1, y, 3, 1, "#fffaf0"); c.set(mid - 1, y - 2, hat); c.set(mid + 1, y - 2, hat); c.box(cx + 2, y + 9, 5, 4, "#2a2430", "#2a2430"); c.line(cx + 2, y + 9, cx - 5, y + 5, "#2a2430"); }
+  },
+};
 const inventor: Outfit = {
   top: ["#aeb8bd", "#dde3e4", "#f7f9f8"], legs: ["#4c5563", "#39414d"], boots: ["#5a3a22", "#8d5c30"], collar: ["#cbd3d6", "#f7f9f8"], scarf: false,
   onClothes(c, d, y) {
@@ -343,6 +365,7 @@ export const characterSheets = (): Record<string, Canvas> => ({
   "outfit-engineer": outfitSheet(engineer),
   "outfit-knight": outfitSheet(knight),
   "outfit-inventor": outfitSheet(inventor),
+  "outfit-pirate": outfitSheet(pirate),
   mira: wholeSheet(
     { hair: ["#9a8d92", "#c9bdbd", "#eee6e0"], skin: ["#d79a6e", "#f6d0a8", "#ec9f80"], eyes: "#3d6b3c", longHair: true, bun: "#d9573d" },
     { top: ["#4a6b2c", "#6f9440", "#9bbb5d"], legs: ["#5c4632", "#47361f"], boots: brownBoots, collar: ["#e3cda3", "#f8ecd0"], scarf: true, dress: true },

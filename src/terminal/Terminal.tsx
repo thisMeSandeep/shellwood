@@ -6,6 +6,7 @@ import type { Key } from "../shell/processes.ts";
 interface Props {
   shell: GameShell;
   plainPrompt?: boolean;
+  network?: boolean; // the stage has other computers, so the phone needs @ and :
   finished: boolean; // the step is complete, so the next button gets the focus
   onResult: (result: ShellResult) => void;
 }
@@ -13,10 +14,11 @@ interface Props {
 /** Without a prompt, it is something that a background program said. */
 interface Entry { prompt?: string; command: string; stdout: string; stderr: string; notice?: string }
 
-export function promptFor(cwd: string, plain?: boolean): string {
+/** On another computer, the prompt shows its name. */
+export function promptFor(cwd: string, plain?: boolean, host?: string): string {
   if (plain) return "$";
   const short = cwd === HOME || cwd.startsWith(`${HOME}/`) ? `~${cwd.slice(HOME.length)}` : cwd;
-  return `player:${short}$`;
+  return `player${host ? `@${host}` : ""}:${short}$`;
 }
 
 /** Makes wide output fit on a narrow screen. Help pages show each explanation below its option, so the columns do not break. */
@@ -27,27 +29,32 @@ function fitTable(command: string, text: string): string {
     return text.replace(/^(\S+ +\d+ +[\d.]+ +[\d.]+) +\d+ +\d+ \S+ +(\S+ +)\d\d:\d\d /gm, "$1 $2").replace(/ +VSZ +RSS TTY +STAT START/, " STAT")
       .replace(/^( +\d+ \S+ +)20   0 +\d+ +\d+ +\d+ (?=[RST] )/gm, "$1").replace("PR  NI    VIRT    RES    SHR ", "");
   }
+  // The lines of ping and ip lose what no stage explains
+  if (narrow && /(^|[\s;|&])(ping|ip)(\s|$)/.test(command)) {
+    return text.replace(/^(64 bytes from \S+) \([\d.]+\)(: icmp_seq=\d+) ttl=64/gm, "$1$2").replace(/(% packet loss), time \d+ms/g, "$1").replace(/> mtu \d+ state/g, "> state");
+  }
   if (isWideTable(command) && narrow) return text.replace(/^([-dl][rwx-]{9} .*?) {2}( +\d+ \w{3} [ \d]\d )/gm, "$1$2");
   if (!/(^|[\s;|])man\s|--help/.test(command) || !narrow) return text;
   return text.replace(/^ *(-.*?\S) {2,}(\S.*)$/gm, "  $1\n      $2");
 }
 
 /** Some commands print wide lines. On a narrow screen they become smaller and stay whole. */
-export const isWideTable = (command: string): boolean => /\bls\s(.*\s)?-[a-zA-Z0-9]*l|(^|[\s;|&])(ps|top|jobs|fg)(\s|$)/.test(command);
+export const isWideTable = (command: string): boolean => /\bls\s(.*\s)?-[a-zA-Z0-9]*l|(^|[\s;|&])(ps|top|jobs|fg|ping|ip|scp)(\s|$)/.test(command);
 const tableClass = (command: string) => (isWideTable(command) ? "wide-table" : undefined);
 
-export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
+export function Terminal({ shell, plainPrompt, network, finished, onResult }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [line, setLine] = useState("");
   const [busy, setBusy] = useState(false);
   const [front, setFront] = useState<"job" | "top" | null>(null); // the program that runs now, if it needs its own keys
   const [live, setLive] = useState<{ command: string; text: string } | null>(null); // what the running command has printed so far
   const [cwd, setCwd] = useState(shell.getCwd());
+  const [host, setHost] = useState<string>();
   const history = useRef<string[]>([]);
   const historyIndex = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const output = useRef<HTMLDivElement>(null);
-  const prompt = promptFor(cwd, plainPrompt);
+  const prompt = promptFor(cwd, plainPrompt, host);
 
   useEffect(() => { output.current?.scrollTo(0, output.current.scrollHeight); }, [entries, busy, live]);
   useEffect(() => shell.listen((event) => {
@@ -71,6 +78,7 @@ export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
     setLive(null);
     setEntries((old) => [...old, { prompt, command, stdout: result.stdout, stderr: result.stderr, notice: result.notice }]);
     setCwd(result.cwd);
+    setHost(result.host);
     setBusy(false);
     onResult(result);
   };
@@ -137,7 +145,7 @@ export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
         </form>
       </div>
       <div className="phone-keys">
-        {[["Tab", finishWord], ["Up", () => browse(-1)], ...["/", "-", ".", "~", "|", ">", "&"].map((k) => [k, () => type(k)] as const)].map(([label, action]) => (
+        {[["Tab", finishWord], ["Up", () => browse(-1)], ...["/", "-", ".", ...(network ? ["@", ":"] : ["~"]), "|", ">", ...(network ? [] : ["&"])].map((k) => [k, () => type(k)] as const)].map(([label, action]) => (
           <button key={label as string} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => void (action as () => unknown)()}>{label as string}</button>
         ))}
       </div>

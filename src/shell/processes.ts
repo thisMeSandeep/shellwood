@@ -14,11 +14,13 @@ export interface Program {
 
 /** What a script does when it runs. The script file itself is only for reading. */
 export interface Machine {
-  says?: string[]; // one line at a time, again and again
+  says?: string[] | ((line: number) => string); // one line at a time, again and again
   once?: boolean; // says each line only once
   every?: number; // seconds between two lines, 1 if missing
   lasts?: number; // seconds until it ends; it never ends if missing
   last?: string; // the line it says at its end
+  stopped?: (lines: number) => string; // what it prints after Ctrl+C
+  exitCode?: number;
   cpu?: number;
   memory?: number;
   stubborn?: boolean;
@@ -48,7 +50,7 @@ interface Process extends Program {
   seconds: number; // processor time
 }
 
-interface Job { number: number; process: Process; text: string; background: boolean; timer: ReturnType<typeof setInterval>; speak?: () => void }
+interface Job { number: number; process: Process; text: string; background: boolean; timer: ReturnType<typeof setInterval>; speak?: () => void; stopped?: () => string; exitCode?: number }
 interface Front { stdout: string; exitCode: number; key?: Key; program: string }
 interface Start { machine: Machine; name: string; command: string; text: string; user: string; write: ((text: string) => void) | null }
 
@@ -83,7 +85,7 @@ export function splitLine(line: string): Part[] | null {
   return quote || parts.length === 0 || parts.some((p) => !p.text || words.test(p.text)) ? null : parts;
 }
 
-export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Programs = {}) {
+export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Programs = {}, live?: (words: string[]) => Promise<Machine | null>) {
   const shell: Process = { pid: SHELL_PID, user: "player", name: "bash", command: "bash", cpu: 0, memory: 0.1, terminal: true, paused: false, started: "09:00", seconds: 0 };
   const table: Process[] = [
     { ...shell, pid: 1, user: "root", name: "init", command: "/sbin/init", terminal: false, seconds: 4 },
@@ -116,7 +118,7 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
     clearInterval(job.timer);
     const text = line(job, status);
     jobs = jobs.filter((j) => j !== job);
-    if (front?.job === job) release(status === "Interrupt" ? { exitCode: 130, key: "Ctrl+C" } : { exitCode: 0 }, status === "Interrupt" ? "^C\n" : "");
+    if (front?.job === job) release(status === "Interrupt" ? { exitCode: 130, key: "Ctrl+C" } : { exitCode: job.exitCode ?? 0 }, status === "Interrupt" ? `^C\n${job.stopped?.() ?? ""}` : "");
     else notices += text;
   };
   const pause = (job: Job) => {
@@ -137,7 +139,10 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
       else tell({ type: "background", text: `${words}\n` });
     };
     let spoken = 0, passed = 0;
-    const speak = () => { if (says.length && !(once && spoken >= says.length)) say(says[spoken++ % says.length]); };
+    const speak = () => {
+      if (typeof says === "function") say(says(spoken++));
+      else if (says.length && !(once && spoken >= says.length)) say(says[spoken++ % says.length]);
+    };
     const timer = setInterval(() => {
       if (process.paused) return;
       passed += every;
@@ -146,7 +151,7 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
       if (last) say(last);
       end(process, "Done");
     }, every * 1000);
-    const job: Job = { number: Math.max(0, ...jobs.map((j) => j.number)) + 1, process, text, background, timer };
+    const job: Job = { number: Math.max(0, ...jobs.map((j) => j.number)) + 1, process, text, background, timer, stopped: machine.stopped && (() => machine.stopped!(spoken)), exitCode: machine.exitCode };
     table.push(process);
     jobs.push(job);
     if (background) lastBackground = String(process.pid);
@@ -311,7 +316,9 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
     if (user === "root") words = words.slice(1);
     const seconds = words.length === 2 && words[0] === "sleep" ? words[1].match(/^(\d*\.?\d+)([smh]?)$/) : null;
     let machine: Machine, name: string, command = words.join(" ");
-    if (seconds || (words.length === 2 && command === "sleep infinity")) {
+    const own = await live?.(words);
+    if (own) [machine, name] = [own, words[0]];
+    else if (seconds || (words.length === 2 && command === "sleep infinity")) {
       const lasts = seconds ? Number(seconds[1]) * ({ m: 60, h: 3600 }[seconds[2]] ?? 1) : undefined;
       name = "sleep";
       machine = { lasts, every: lasts ? Math.min(1, Math.max(0.01, lasts)) : 1 };

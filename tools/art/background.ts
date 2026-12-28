@@ -90,7 +90,7 @@ export function castShadows(c: Canvas, layout: Layout): void {
 }
 
 const SHADOW = "#33421c";
-const shadowSizes: Record<string, [number, number]> = { oak: [86, 24], cottage: [96, 16], cabin: [76, 14], hall: [118, 18], well: [36, 9], cypress: [20, 7], hedge: [44, 6], owl: [13, 4], "stone-lamp": [9, 3], coal: [28, 5], "castle-wall": [1, 1], "knight-statue": [14, 4], target: [15, 4], "fountain-1": [56, 12], "rose-bush": [26, 6], hay: [18, 5], transformer: [24, 6] };
+const shadowSizes: Record<string, [number, number]> = { oak: [86, 24], cottage: [96, 16], cabin: [76, 14], hall: [118, 18], well: [36, 9], cypress: [20, 7], hedge: [44, 6], owl: [13, 4], "stone-lamp": [9, 3], coal: [28, 5], "castle-wall": [1, 1], "knight-statue": [14, 4], target: [15, 4], "fountain-1": [56, 12], "rose-bush": [26, 6], hay: [18, 5], transformer: [24, 6], rowboat: [1, 1], "sailboat-1": [1, 1], "sailboat-2": [1, 1], anchor: [12, 3], "fish-net": [22, 4] };
 function shadowSize(image: string): [number, number] {
   return shadowSizes[image] ?? (image.startsWith("tree") ? [44, 13] : image.startsWith("birch") ? [28, 9] : image.startsWith("stall") ? [44, 8] : image === "fence" ? [52, 4] : image === "lamp" ? [9, 3] : [22, 6]);
 }

@@ -1,5 +1,6 @@
 import { Bash, InMemoryFs, defineCommand } from "just-bash/browser";
 import { castleCommands } from "./castleCommands.ts";
+import { type LocalShell, type Network, type NetworkTools, connectNetwork } from "./network.ts";
 import { HOME, type Lock, guardFiles } from "./permissions.ts";
 import { type Key, type Programs, type ShellEvent, createProcesses, splitLine } from "./processes.ts";
 
@@ -14,6 +15,7 @@ export interface ShellResult {
   key?: Key; // the key that ended or paused the program in front
   program?: string; // the name of that program
   notice?: string; // news about background jobs
+  host?: string; // the other computer where the player is now
 }
 
 export interface GameShell {
@@ -33,11 +35,13 @@ export interface GameShell {
   lockOf(path: string): Promise<Lock>;
   /** Names that could finish the last word of a command line. Directories end with "/". */
   complete(line: string): Promise<{ line: string; options: string[] }>;
+  /** The shell of another computer in the network. */
+  on(computer: string): GameShell;
 }
 
 const TIME_LIMIT = 4000;
 /** Commands that may start a program, or move one between the front and the background. */
-const MOVES = /^(sudo\s+)?(\S*\/\S+|(ba)?sh|sleep|fg|bg|top|%\S*)(\s|$)/;
+const MOVES = /^(sudo\s+)?(\S*\/\S+|(ba)?sh|sleep|fg|bg|top|ping|%\S*)(\s|$)/;
 
 const man = defineCommand("man", async (args, context) => {
   const name = args[0];
@@ -49,15 +53,23 @@ const man = defineCommand("man", async (args, context) => {
   return { stdout: help.stdout, stderr: "", exitCode: 0 };
 });
 
-export function createGameShell(files: Record<string, string>, startDirectory: string, locks?: Record<string, string>, programs?: Programs): GameShell {
+export function createGameShell(files: Record<string, string>, startDirectory: string, locks?: Record<string, string>, programs?: Programs, network?: Network): GameShell {
+  if (!network) return createLocalShell(files, startDirectory, locks, programs);
+  return connectNetwork(network, (name, tools) => (name === network.name
+    ? createLocalShell(files, startDirectory, locks, programs, tools)
+    : createLocalShell({ [`${HOME}/.profile`]: "", ...network.computers[name].files }, HOME, undefined, undefined, tools)));
+}
+
+/** The shell of one computer. */
+function createLocalShell(files: Record<string, string>, startDirectory: string, locks?: Record<string, string>, programs?: Programs, tools?: NetworkTools): LocalShell {
   const raw = new InMemoryFs(files);
   const guard = guardFiles(raw, locks);
-  const processes = createProcesses(guard, raw, programs);
+  const processes = createProcesses(guard, raw, programs, tools?.live);
   const typed: string[] = [];
   const history = defineCommand("history", async () => ({
     stdout: typed.map((command, i) => `${String(i + 1).padStart(5)}  ${command}\n`).join(""), stderr: "", exitCode: 0,
   }));
-  const bash = new Bash({ fs: guard.fs, cwd: startDirectory, env: { HOME, USER: "player" }, customCommands: [...castleCommands(guard, raw), ...processes.commands, man, history] });
+  const bash = new Bash({ fs: guard.fs, cwd: startDirectory, env: { HOME, USER: "player" }, customCommands: [...castleCommands(guard, raw), ...processes.commands, ...(tools?.commands ?? []), man, history] });
   void raw.chmod("/tmp", 0o777).catch(() => undefined); // everyone may use /tmp
   let cwd = startDirectory;
   // Each exec() starts fresh, so the variables (with PWD and OLDPWD) are carried to the next command.
@@ -96,7 +108,7 @@ export function createGameShell(files: Record<string, string>, startDirectory: s
     }
   };
 
-  return {
+  const shell: LocalShell = {
     async run(command) {
       typed.push(command);
       guard.begin();
@@ -122,6 +134,11 @@ export function createGameShell(files: Record<string, string>, startDirectory: s
     findProcess: processes.find,
     stopAll: processes.stopAll,
     getCwd: () => cwd,
+    fs: guard.fs,
+    runWhole(command) { guard.begin(); return exec(command); },
+    goTo(directory) { cwd = directory; env = { ...env, PWD: directory, OLDPWD: directory }; },
+    remember: (command) => { typed.push(command); },
+    on: () => shell,
     exists: (path) => raw.exists(path),
     isDirectory,
     readFile: (path) => raw.readFile(path),
@@ -142,4 +159,5 @@ export function createGameShell(files: Record<string, string>, startDirectory: s
       return { line: line.slice(0, line.length - start.length) + shared + end, options };
     },
   };
+  return shell;
 }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { castle } from "../../src/content/castle/place.ts";
 import { factory } from "../../src/content/factory/place.ts";
+import { harbour } from "../../src/content/harbour/place.ts";
 import { library } from "../../src/content/library/place.ts";
 import { power } from "../../src/content/power/place.ts";
 import { places } from "../../src/content/openPlaces.ts";
@@ -12,7 +13,7 @@ const allStages = places.flatMap((p) => p.stages);
 const files = allStages[0].files;
 const open = (start = "/home/player") => createGameShell(files, start);
 
-const shellFor = (stage: (typeof allStages)[number], start: string) => createGameShell(stage.files, start, stage.locks, stage.programs);
+const shellFor = (stage: (typeof allStages)[number], start: string) => createGameShell(stage.files, start, stage.locks, stage.programs, stage.network);
 const isKey = (text?: string): text is Key => text === "q" || Boolean(text?.startsWith("Ctrl+"));
 /** Runs a command. Then it presses the key, or lets the time pass until the command ends. */
 async function play(shell: GameShell, command: string, key?: string): Promise<ShellResult> {
@@ -232,6 +233,83 @@ describe("processes", () => {
   });
 });
 
+describe("network", () => {
+  const stage = (id: string) => allStages.find((s) => s.id === id)!;
+  const start = (id = "net-ssh") => shellFor(stage(id), "/home/player/harbour");
+  it("prints a ping live, stops it with Ctrl+C and counts the answers", async () => {
+    const shell = start("net-ping"), heard: string[] = [];
+    shell.listen((event) => { if (event.type === "output") heard.push(event.text); });
+    const good = await play(shell, "ping -c 3 lighthouse");
+    expect(heard).toHaveLength(4);
+    expect(good.stdout).toContain("PING lighthouse (10.0.0.7)");
+    expect(good.stdout.match(/64 bytes from lighthouse/g)).toHaveLength(3);
+    expect(good.stdout).toBe((await shell.run("ping -c 3 lighthouse | cat")).stdout);
+    const silent = await play(shell, "ping -c 2 west-harbour && echo yes");
+    expect([silent.exitCode, silent.stdout.includes("2 packets transmitted, 0 received, 100% packet loss"), silent.stdout.includes("yes")]).toEqual([1, true, false]);
+    const stopped = await play(shell, "ping lighthouse", "Ctrl+C");
+    expect([stopped.key, stopped.program]).toEqual(["Ctrl+C", "ping"]);
+    expect(stopped.stdout).toMatch(/\^C\n\n--- lighthouse ping statistics ---\n1 packets transmitted, 1 received, 0% packet loss/);
+    expect((await shell.run("ping nowhere")).stderr).toBe("ping: nowhere: Name or service not known\n");
+    expect((await shell.run("ping -c x lighthouse")).stderr).toBe("ping: invalid argument: 'x'\n");
+    expect((await play(shell, "ping -c 1 10.0.0.99")).stdout).toContain("Unreachable");
+  });
+  it("keeps every computer separate, and shows where the player is", async () => {
+    const shell = start();
+    const there = await shell.run("cd keeper && ssh player@lighthouse");
+    expect([there.host, there.cwd, there.stdout.includes("Welcome to the lighthouse")]).toEqual(["lighthouse", "/home/player", true]);
+    expect((await shell.run("hostname; pwd; ls")).stdout).toBe("lighthouse\n/home/player\nlamp\nshell.txt\n");
+    await shell.run("cd lamp");
+    expect(await shell.complete("cat log")).toEqual({ line: "cat logbook.txt ", options: ["logbook.txt"] });
+    await shell.run("touch new.txt");
+    expect((await shell.run("ssh player@north-harbour")).host).toBe("north-harbour");
+    expect((await shell.run("ip addr")).stdout).toContain("inet 10.0.0.21/24");
+    expect(await shell.run("exit")).toMatchObject({ host: "lighthouse", cwd: "/home/player/lamp", stdout: "logout\nConnection to north-harbour closed.\n" });
+    expect(await shell.run("logout")).toMatchObject({ host: undefined, cwd: "/home/player/harbour/keeper" });
+    expect(await shell.exists("/home/player/lamp")).toBe(false);
+    expect(await shell.on("lighthouse").exists("/home/player/lamp/new.txt")).toBe(true);
+    expect((await shell.run("history")).stdout).toBe("    1  cd keeper\n    2  history\n");
+    expect((await shell.run("exit")).host).toBeUndefined();
+  });
+  it("refuses other users, unknown computers and closed doors", async () => {
+    const shell = start("net-ping"), error = async (command: string) => (await shell.run(command)).stderr;
+    expect(await error("ssh rosa@lighthouse")).toBe("rosa@lighthouse: Permission denied (publickey,password).\n");
+    expect(await error("ssh player@moon")).toBe("ssh: Could not resolve hostname moon: Name or service not known\n");
+    expect(await error("ssh player@weather-station")).toContain("Connection refused");
+    expect(await error("ssh player@west-harbour")).toContain("No route to host");
+    expect(await error("ssh player@lighthouse | cat")).toContain("must be the last one on its line");
+    expect(shell.getCwd()).toBe("/home/player/harbour");
+  });
+  it("fetches pages, and never leaves the game", async () => {
+    const shell = start(), run = (command: string) => shell.run(command);
+    expect((await run("curl https://example.com")).stderr).toBe("curl: (6) Could not resolve host: example.com\n");
+    expect((await run("curl north-harbour")).stderr).toContain("curl: (7) Failed to connect");
+    expect((await run("curl weather-station/no.txt")).stdout).toContain("404");
+    expect((await run("curl -f weather-station/no.txt")).exitCode).toBe(22);
+    expect((await run("curl -s weather-station | grep -c today")).stdout).toBe("1\n");
+    expect((await run("curl -o no/a.txt weather-station")).stderr).toContain("curl: (23)");
+    expect((await run("man curl")).stdout).toContain("-o FILE");
+  });
+  it("copies files and directories in both directions", async () => {
+    const shell = start("net-scp"), run = (command: string) => shell.run(command), there = shell.on("lighthouse");
+    expect((await run("scp cargo player@lighthouse:")).stderr).toBe("scp: cargo: not a regular file\n");
+    await run("scp -r cargo player@lighthouse:");
+    expect(await there.exists("/home/player/cargo/ship-list.txt")).toBe(true);
+    await run("scp -r player@lighthouse:lamp keeper/lamp2");
+    expect((await run("ls keeper/lamp2")).stdout).toBe("logbook.txt\nparts.txt\n");
+    expect((await run("scp nothing.txt player@lighthouse:")).stderr).toBe("scp: nothing.txt: No such file or directory\n");
+    expect((await run("scp cargo/flag.txt player@lighthouse:no/where.txt")).stderr).toContain("dest open");
+    expect((await run("scp cargo/flag.txt player@moon:")).stderr).toContain("Could not resolve hostname moon");
+    expect((await run("scp cargo/flag.txt player@lighthouse:/flag.txt")).stderr).toBe("scp: cargo/flag.txt: Permission denied\n");
+    await run("scp cargo/flag.txt cargo/ship-list.txt player@lighthouse:lamp");
+    expect(await there.exists("/home/player/lamp/ship-list.txt")).toBe(true);
+    await run("cd cargo"); await run("scp flag.txt player@lighthouse");
+    expect(await shell.exists("/home/player/harbour/cargo/player@lighthouse")).toBe(true);
+  });
+  it("has a place on the map for every computer with files", () => {
+    for (const s of harbour.stages) for (const [name, computer] of Object.entries(s.network!.computers)) if (computer.files) expect(harbour.directories).toHaveProperty([`${name}:`]);
+  });
+});
+
 describe("stages", () => {
   it.each(allStages)("$id: the solution completes the task, and not before the last command", async (stage) => {
     const shell = shellFor(stage, stage.task.startDirectory);
@@ -246,7 +324,7 @@ describe("stages", () => {
     const shell = shellFor(stage, stage.practice!.startDirectory);
     for (const step of stage.practice!.steps) expect(practiceStepDone(step, await play(shell, step.command, step.key))).toBe(true);
   });
-  it.each([...library.stages, ...factory.stages, ...castle.stages, ...power.stages].filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
+  it.each([...library.stages, ...factory.stages, ...castle.stages, ...power.stages, ...harbour.stages].filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
     const { command, output, directory } = stage.learn.example!;
     expect((await shellFor(stage, directory!).run(command)).stdout.trimEnd().replace(/\w{3} [ \d]\d \d\d:\d\d/, "DATE")).toBe(output.replace(/\w{3} [ \d]\d \d\d:\d\d/, "DATE"));
   });
@@ -282,6 +360,12 @@ describe("stages", () => {
     ["pow-jobs", ["./north-mill.sh", "Ctrl+Z", "bg", "./south-mill.sh&", "jobs -l"]], ["pow-jobs", ["./north-mill.sh & ./south-mill.sh &", "ps"]],
     ["pow-kill", ["pkill -9 whistle"]], ["pow-kill", ["killall steam-whistle", "killall -9 steam-whistle"]], ["pow-kill", ["kill -KILL $(pgrep steam-whistle)"]],
     ["pow-wheel", ["./generator.sh &", "pkill -9 right-wheel"]], ["pow-wheel", ["./generator.sh", "Ctrl+Z", "bg", "sudo kill -9 512"]],
+    ["net-name", ["hostname -I > sign.txt"]], ["net-name", ["cd ..", "ip -br addr", "echo '10.0.0.5' >gate/sign.txt"]],
+    ["net-ping", ["ping -c 1 10.0.0.23", "echo west-harbour>silent.txt"]], ["net-ping", ["for h in $(cat harbours.txt); do ping -c 1 $h > /dev/null || echo $h > silent.txt; done"]],
+    ["net-curl", ["curl http://weather-station/tomorrow.txt > report.txt"]], ["net-curl", ["curl -O weather-station/tomorrow.txt", "mv tomorrow.txt report.txt"]],
+    ["net-ssh", ["ssh lighthouse", "cd lamp", "cat *", "exit", "echo sunflower > word.txt"]], ["net-ssh", ["ssh player@lighthouse 'grep -o sunflower lamp/logbook.txt' > word.txt"]],
+    ["net-scp", ["cd ..", "scp player@north-harbour:cargo.txt cargo", "scp cargo/ship-list.txt north-harbour:/home/player/arrivals/"]], ["net-scp", ["scp ship-list.txt player@north-harbour:", "ssh player@north-harbour", "mv ship-list.txt arrivals", "exit", "scp player@north-harbour:~/cargo.txt cargo.txt"]],
+    ["net-connect", ["echo power on > east.txt", "scp east.txt player@lighthouse:cables/east-harbour.txt", "ping -c 2 east-harbour"]], ["net-connect", ["ssh player@lighthouse 'cp cables/north-harbour.txt cables/east-harbour.txt'", "ping east-harbour -c 3 | tail -n 5"]],
     ["nav-letter", ["cd ..", "cd hall", "ls", "cd archive", "ls", "ls -a"]],
   ])("%s accepts another correct solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
@@ -307,6 +391,10 @@ describe("stages", () => {
     ["pow-ps", ["echo 287 > pump.txt", "ps aux | grep water > pump.txt"]], ["pow-top", ["echo photo-album > report.txt", "ps aux > report.txt"]],
     ["pow-stop", ["./fan.sh", "Ctrl+C", "./test-lamp.sh", "./test-pump.sh", "Ctrl+C", "./test-bell.sh", "Ctrl+Z"]], ["pow-jobs", ["./north-mill.sh &", "jobs", "./south-mill.sh", "Ctrl+Z", "jobs"]],
     ["pow-kill", ["kill 417", "killall steam-whistle", "sudo kill 417", "kill -9 41"]], ["pow-kill", ["sudo pkill -9 't'"]],
+    ["net-name", ["hostname > sign.txt", "echo 127.0.0.1 > sign.txt", "echo 10.0.0.5/24 > sign.txt"]], ["net-ping", ["ping -c 1 west-harbour", "echo east-harbour > silent.txt", "cp harbours.txt silent.txt"]],
+    ["net-curl", ["curl -o report.txt weather-station/today.txt", "curl -o report.txt weather-station", "curl weather-station/tomorrow.txt"]], ["net-ssh", ["ssh player@lighthouse", "cat lamp/logbook.txt", "echo sunflower > word.txt", "exit"]],
+    ["net-scp", ["scp ship-list.txt player@north-harbour", "scp ship-list.txt player@north-harbour:", "scp player@north-harbour:cargo.txt ."]],
+    ["net-connect", ["ping -c 1 north-harbour", "ping -c 1 east-harbour", "ssh player@lighthouse", "echo power on > cables/east-harbour.txt", "ping -c 1 west-harbour"]],
     ["pow-wheel", ["./generator.sh &", "kill 512", "pkill -9 wheel"]], ["pow-wheel", ["kill -9 512", "./generator.sh", "Ctrl+C"]],
   ])("%s refuses the wrong solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
