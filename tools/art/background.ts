@@ -81,7 +81,7 @@ function drawBridge(c: Canvas): void {
   }
 }
 
-export function background(): { ground: Canvas; shadows: Canvas } {
+export function background(): Canvas {
   const c = new Canvas(MAP_WIDTH, MAP_HEIGHT);
   const next = random(5);
   for (let y = 0; y < MAP_HEIGHT; y++) for (let x = 0; x < MAP_WIDTH; x++) {
@@ -160,5 +160,5 @@ export function background(): { ground: Canvas; shadows: Canvas } {
   }
   for (let i = 3; i < s.data.length; i += 4) if (s.data[i]) s.data[i] = 78;
   c.draw(s, 0, 0);
-  return { ground: c, shadows: s };
+  return c;
 }

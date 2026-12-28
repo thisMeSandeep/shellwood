@@ -18,7 +18,7 @@ const objectImages = { ...natureImages(), ...smallImages(), ...buildingImages() 
 for (const [name, image] of Object.entries({ ...objectImages, ...markerImages(), ...characterSheets() })) save(name, image);
 
 save("world", world());
-const { ground } = background();
+const ground = background();
 save("village", ground);
 
 // A still picture of the whole map, used behind the guide during a stage.
