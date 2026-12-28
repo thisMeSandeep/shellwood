@@ -161,6 +161,23 @@ function counter(value: string): Canvas {
   return c;
 }
 
+/** The stamp machine. step 0: asleep. 1 to 3: the stamp moves down onto a box. */
+function stamper(step: 0 | 1 | 2 | 3): Canvas {
+  const c = new Canvas(104, 98), cx = 52, base = 92, down = [0, 0, 5, 10][step];
+  metal(c, cx - 38, base - 20, 77, 20, brick); c.box(cx - 42, base - 25, 85, 7, copper[3], INK);
+  for (const x of [cx - 36, cx + 29]) metal(c, x, base - 74, 8, 50);
+  metal(c, cx - 40, base - 86, 81, 17); c.rect(cx - 38, base - 84, 77, 2, tealRoof[4]);
+  gear(c, cx - 22, base - 77, 7, step * 0.3, copper); bulb(c, cx + 28, base - 78, step ? GREEN : "#55606a");
+  c.box(cx - 4, base - 70, 9, 8 + down, stone[3], INK); c.box(cx - 13, base - 64 + down, 27, 8, copper[2], INK); c.rect(cx - 11, base - 56 + down, 23, 3, RED);
+  if (step) { box(c, cx, base - 25, 25, 18); if (step > 1) { c.ellipse(cx, base - 34, 4, 4, RED); c.ellipse(cx, base - 34, 2, 2, "#fbf3df"); } }
+  else c.line(cx + 16, base - 60, cx + 26, base - 66, "#cfd8d8"); // a spider lives here
+  // The paper roll that remembers every command
+  c.ellipse(cx - 20, base - 13, 6, 6, INK); c.ellipse(cx - 20, base - 13, 5, 5, "#fbf3df"); c.ellipse(cx - 20, base - 13, 2, 2, copper[1]);
+  c.box(cx - 15, base - 17, 32 + (step ? 6 : 0), 8, "#fbf3df", INK); for (let i = 0; i < (step ? 5 : 3); i++) c.rect(cx - 11 + i * 7, base - 14, 4, 2, "#8a7a68");
+  c.outline(INK);
+  return c;
+}
+
 function boxRow(sorted: boolean): Canvas {
   const c = new Canvas(182, 84), base = 78;
   const sizes: [number, number, string?][] = [[46, 50, "apples"], [38, 38, "plums"], [30, 28, "pears"], [24, 21, "cherries"]];
@@ -323,6 +340,7 @@ export const factoryImages = (): Record<string, Canvas> => ({
   "label-house": grounded(labelHouse(false), 72, 9), "label-house-open": grounded(labelHouse(true), 72, 9),
   pipes: grounded(pipes(0), 70, 6), "pipes-1": grounded(pipes(1), 70, 6), "pipes-2": grounded(pipes(2), 70, 6), "pipes-3": grounded(pipes(3), 70, 6),
   counter: grounded(counter("--"), 35, 5), "counter-1": grounded(counter("03"), 35, 5), "counter-2": grounded(counter("04"), 35, 5), "counter-3": grounded(counter("05"), 35, 5),
+  stamper: grounded(stamper(0), 42, 5), "stamper-1": grounded(stamper(1), 42, 5), "stamper-2": grounded(stamper(2), 42, 5), "stamper-3": grounded(stamper(3), 42, 5),
   "boxes-messy": grounded(boxRow(false), 76, 6), "boxes-sorted": grounded(boxRow(true), 76, 6),
   belt: grounded(belt(0), 84, 6), ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((step) => [`belt-${step}`, grounded(belt(step), 84, 6)])),
   cutter: grounded(cutter(0), 43, 5), "cutter-1": grounded(cutter(1), 43, 5), "cutter-2": grounded(cutter(2), 43, 5), "cutter-3": grounded(cutter(3), 43, 5),

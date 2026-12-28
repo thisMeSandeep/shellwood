@@ -2,7 +2,7 @@
 import { type CustomCommand, type IFileSystem, defineCommand } from "just-bash/browser";
 import type { GameShell, ShellResult } from "./gameShell.ts";
 import { HOME } from "./permissions.ts";
-import { type Machine, type ShellEvent, splitLine } from "./processes.ts";
+import { type Machine, type ShellEvent, splitLine, today } from "./processes.ts";
 
 export interface Computer {
   address: string;
@@ -12,6 +12,7 @@ export interface Computer {
   pages?: Record<string, string>; // what its web server gives out: "/today.txt" -> text
   files?: Record<string, string>; // its own files. Only computers with files let the player in.
   greeting?: string; // printed after ssh
+  people?: string[]; // other users who are logged in
 }
 
 export interface Network {
@@ -26,12 +27,14 @@ export interface LocalShell extends GameShell {
   runWhole(command: string): Promise<ShellResult>; // from start to end, without live programs
   goTo(directory: string): void;
   remember(command: string): void; // adds a line to the history
+  recall(command: string): { line: string } | { problem: string }; // puts earlier commands in the place of !!
 }
 
 /** What a computer gets because it is in a network. */
 export interface NetworkTools {
   commands: CustomCommand[];
   live(words: string[]): Promise<Machine | null>; // a program that prints while it runs
+  people: string; // what "who" prints
 }
 
 const ok = (stdout = "") => ({ stdout, stderr: "", exitCode: 0 });
@@ -42,6 +45,7 @@ const help: Record<string, string> = {
   ip: "ip - print the network addresses of this computer\nUsage: ip addr\nThe address is in the line that starts with inet.\nOptions:\n  -br           a short list, as in ip -br addr\n",
   ping: "ping - ask another computer if it can hear you\nUsage: ping [-c COUNT] NAME or ADDRESS\nWithout -c, ping continues until you press Ctrl+C.\nOptions:\n  -c COUNT      stop after COUNT messages\n",
   curl: "curl - get something from a server\nUsage: curl [OPTIONS] ADDRESS\nOptions:\n  -o FILE       save it into FILE, and do not print it\n  -O            save it into a file with the same name\n  -f            fail if the page does not exist\n  -s            be silent about problems\n",
+  wget: "wget - save something from a server\nUsage: wget [OPTIONS] ADDRESS\nThe file gets the same name as the page.\nOptions:\n  -O FILE       choose the name of the file\n  -q            be quiet\n",
   ssh: "ssh - work on another computer\nUsage: ssh [USER@]NAME [COMMAND]\nWith a COMMAND, ssh runs only this command there and comes back.\nType exit to leave the other computer.\n",
   scp: "scp - copy files between computers\nUsage: scp [-r] SOURCE... TARGET\nA place on another computer is USER@NAME:PATH. Without a PATH, it is your home directory there.\nOptions:\n  -r            also copy directories\n",
 };
@@ -109,6 +113,11 @@ export function connectNetwork(network: Network, open: (name: string, tools: Net
     const answer = ping.answers ? `${sent} received, 0% packet loss` : "0 received, 100% packet loss";
     return `\n--- ${ping.name} ping statistics ---\n${sent} packets transmitted, ${answer}, time ${Math.max(0, sent - 1) * 1001}ms`
       + (ping.answers ? `\nrtt min/avg/max = ${Math.min(...times).toFixed(2)}/${(times.reduce((a, b) => a + b, 0) / sent).toFixed(2)}/${Math.max(...times).toFixed(2)} ms` : "");
+  };
+
+  const readUrl = (url: string) => {
+    const [, scheme, host = "", port, path] = url.match(/^(?:(\w+):\/\/)?([^/:]*)(?::(\d+))?(\/.*)?$/) ?? [];
+    return { scheme, host, port, path } as { scheme?: string; host: string; port?: string; path?: string };
   };
 
   // ---- ssh and scp
@@ -180,7 +189,7 @@ export function connectNetwork(network: Network, open: (name: string, tools: Net
       }
       if (!url) return fail("curl: try 'curl --help' for more information", 2);
       const problem = (code: number, text: string) => (silent ? { stdout: "", stderr: "", exitCode: code } : fail(`curl: (${code}) ${text}`, code));
-      const [, scheme, host, port, path] = url.match(/^(?:(\w+):\/\/)?([^/:]*)(?::(\d+))?(\/.*)?$/) ?? [];
+      const { scheme, host, port, path } = readUrl(url);
       if (scheme && !/^https?$/.test(scheme)) return problem(1, `Protocol "${scheme}" not supported`);
       if (!host) return problem(3, "URL rejected: No host part in the URL");
       const name = find(host, self), pages = name ? computers[name].pages : undefined;
@@ -197,6 +206,38 @@ export function connectNetwork(network: Network, open: (name: string, tools: Net
         await context.fs.writeFile(full, text);
         return ok();
       } catch { return problem(23, `Failure writing output to destination: ${file}`); }
+    });
+
+    const wget = command("wget", async (args, context) => {
+      let file = "", url = "", quiet = false;
+      for (let i = 0; i < args.length; i++) {
+        if (args[i] === "-O") { file = args[++i] ?? ""; if (!file) return fail("wget: option requires an argument -- 'O'", 2); }
+        else if (args[i] === "-q") quiet = true;
+        else if (args[i].startsWith("-")) return fail(`wget: unrecognized option '${args[i]}'\nTry 'wget --help' for more options.`, 2);
+        else url = args[i];
+      }
+      if (!url) return fail("wget: missing URL\nTry 'wget --help' for more options.");
+      const { scheme, host, port, path = "/" } = readUrl(url), name = find(host, self), pages = name ? computers[name].pages : undefined;
+      const lines = [`--  http://${host}${path}`];
+      const end = (exitCode: number, ...more: string[]) => ({ stdout: "", stderr: quiet ? "" : `${[...lines, ...more].join("\n")}\n`, exitCode });
+      if (scheme && !/^https?$/.test(scheme)) return fail(`${url}: Unsupported scheme '${scheme}'.`);
+      if (!name) return end(4, `Resolving ${host}... failed: Name or service not known.`, `wget: unable to resolve host address '${host}'`);
+      lines.push(`Connecting to ${host} (${computers[name].address})... `);
+      if (!pages || (port && port !== "80") || !(await answers(name))) { lines[1] += "failed: Connection refused."; return end(4); }
+      lines[1] += "connected.";
+      const text = pages[path];
+      if (text === undefined) return end(8, "ERROR 404: Not Found.");
+      if (file === "-") return { ...end(0), stdout: text };
+      // A file that is already there is never replaced, unless the player chose its name
+      const first = file || path.slice(path.lastIndexOf("/") + 1) || "index.html";
+      let target = first;
+      for (let n = 1; !file && (await context.fs.exists(context.fs.resolvePath(context.cwd, target))); n++) target = `${first}.${n}`;
+      const full = context.fs.resolvePath(context.cwd, target);
+      try {
+        if (!(await context.fs.exists(full.slice(0, full.lastIndexOf("/")) || "/"))) throw new Error("no such directory");
+        await context.fs.writeFile(full, text);
+      } catch { return end(3, `${target}: No such file or directory`); }
+      return end(0, `'${target}' saved [${text.length}/${text.length}]`);
     });
 
     const ssh = command("ssh", async (args) => {
@@ -241,7 +282,8 @@ export function connectNetwork(network: Network, open: (name: string, tools: Net
     });
 
     return {
-      commands: [hostname, ip, ping, curl, ssh, scp],
+      commands: [hostname, ip, ping, curl, wget, ssh, scp],
+      people: [...(computers[self].people ?? []).map((name) => `${name.padEnd(8)} tty1         ${today()} 08:30\n`), `player   ${self === network.name ? `tty1         ${today()} 09:00` : `pts/0        ${today()} 09:00 (${network.address})`}\n`].join(""),
       async live(words) {
         if (words[0] !== "ping" || words[1] === "--help") return null;
         const asked = await readPing(words.slice(1), self);
@@ -257,16 +299,17 @@ export function connectNetwork(network: Network, open: (name: string, tools: Net
 
   const home = shellOf(network.name);
   return {
-    async run(command) {
+    async run(typed) {
+      const found = here().recall(typed), command = "line" in found ? found.line : typed;
       const parts = splitLine(command), last = parts?.at(-1), words = last?.text.split(/\s+/) ?? [];
       const leaves = visits.length > 0 && /^(exit|logout)(\s+\d+)?$/.test(last?.text ?? "");
       const goes = words[0] === "ssh" && words[1] !== "--help" && !/[|<>$"'*?\\]/.test(last!.text) && readSsh(words.slice(1)).target !== undefined && !readSsh(words.slice(1)).command;
-      const shell = here(), result: ShellResult = { command, stdout: "", stderr: "", exitCode: 0, cwd: shell.getCwd() };
-      if (last?.end || !(leaves || goes)) Object.assign(result, await shell.run(command));
+      const shell = here(), result: ShellResult = { command: typed, stdout: "", stderr: "", exitCode: 0, cwd: shell.getCwd() };
+      if (last?.end || !(leaves || goes)) Object.assign(result, await shell.run(command), { command: typed });
       else {
         // The commands before it, then the way to another computer
         const before = parts!.slice(0, -1), joined = before.map((p, i) => `${p.text}${i < before.length - 1 ? ` ${p.end} ` : p.end === "&" ? " &" : ""}`).join("");
-        if (joined) Object.assign(result, await shell.run(joined), { command });
+        if (joined) Object.assign(result, await shell.run(joined), { command: typed });
         else shell.remember(command);
         const ending = before.at(-1)?.end;
         if (result.exitCode !== 130 && !(ending === "&&" && result.exitCode) && !(ending === "||" && !result.exitCode)) {
@@ -288,9 +331,10 @@ export function connectNetwork(network: Network, open: (name: string, tools: Net
           }
         }
       }
-      return { ...result, cwd: here().getCwd(), host: visits.at(-1)?.name };
+      return { ...result, ...(command !== typed && { recalled: command }), cwd: here().getCwd(), host: visits.at(-1)?.name };
     },
     press: (key) => here().press(key),
+    save: (text) => here().save(text),
     listen(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

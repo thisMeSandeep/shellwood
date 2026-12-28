@@ -16,6 +16,7 @@ export const factory: Place = {
     "/home/player/factory/labels": { label: "labels", at: stagePositions["fac-echo"] },
     "/home/player/factory/office": { label: "office", at: stagePositions["fac-pipe"] },
     "/home/player/factory/boxes": { label: "boxes", at: stagePositions["fac-count"] },
+    "/home/player/factory/stamps": { label: "stamps", at: stagePositions["fac-history"] },
     "/home/player/factory/scales": { label: "scales", at: stagePositions["fac-sort"] },
     "/home/player/factory/belt": { label: "belt", at: stagePositions["fac-uniq"] },
     "/home/player/factory/reports": { label: "reports", at: stagePositions["fac-errors"] },

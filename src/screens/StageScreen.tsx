@@ -50,7 +50,7 @@ export function StageScreen({ place, doneIds, stage, number, player, alreadyComp
   // A new shell for each part, and again after every reset
   const shell = useMemo(() => {
     void resets;
-    return createGameShell(stage.files, part === "learn" ? HOME : startDirectory, stage.locks, stage.programs, stage.network);
+    return createGameShell(stage.files, part === "learn" ? HOME : startDirectory, stage);
   }, [stage, part, startDirectory, resets]);
   useEffect(() => () => shell.stopAll(), [shell]);
 

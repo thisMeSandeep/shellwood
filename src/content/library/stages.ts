@@ -43,6 +43,15 @@ const deskFiles: Record<string, string> = {
   ),
 };
 
+/** The doorkeeper writes one line every day of the year. */
+const houseBook = (() => {
+  const months = [["January", 31], ["February", 28], ["March", 31], ["April", 30], ["May", 31], ["June", 30], ["July", 31], ["August", 31], ["September", 30], ["October", 31], ["November", 30], ["December", 31]] as const;
+  const usual = ["A quiet day.", "Rain all day. Many visitors, and many wet shoes.", "Tom fell asleep by the fireplace.", "Nobody came.", "Omar cleaned the windows.", "Two owls sat on the roof.", "Mei read all day, and forgot to eat.", "I found a feather between two books.", "A storm in the night. One window broke.", "Lena brought cake."];
+  const special: Record<string, string> = { "3 May": "Edda came for the first time, and sat by the window.", "17 May": "Edda sat on the stairs, and asked about the moon.", "28 May": "Edda sat by the clock, and left in a great hurry." };
+  return text("The house book of the library", "", ...months.flatMap(([month, days], m) => Array.from({ length: days }, (_, d) => `${d + 1} ${month}: ${special[`${d + 1} ${month}`] ?? usual[(d * 7 + m * 3) % usual.length]}`)));
+})();
+const corners = Object.fromEntries(["window", "fireplace", "clock", "stairs", "fountain"].map((name) => [`${root}/corners/${name}/chair.txt`, text(`A soft chair by the ${name}.`)]));
+
 export const libraryStages: Stage[] = [
   {
     id: "lib-cat",
@@ -144,6 +153,56 @@ export const libraryStages: Stage[] = [
         id: "q3", question: "A program adds a new line to the end of a file every minute. How do you see the newest lines?",
         options: ["With `tail`", "With `head`", "With `ls`"], correctIndex: 0,
         explanation: "The newest lines are at the end, and `tail` prints the end.",
+      },
+    ],
+  },
+  {
+    id: "lib-less",
+    title: "A very long book",
+    command: "less",
+    kind: "normal",
+    mapPosition: stagePositions["lib-less"],
+    storyLine: "The doorkeeper writes a line in the house book every day. Perhaps it says where Edda sat. But what a long book!",
+    files: { ...books, ...deskFiles, ...corners, [`${root}/stand/house-book.txt`]: houseBook },
+    learn: {
+      lines: [
+        "`cat` prints a whole book at once, and its start runs away. `less` shows one page at a time.",
+        "`less house-book.txt` opens the book. `Space` goes to the next page, `b` goes back, and the arrow keys move one line.",
+        "To search, type `/` and a word, such as `/storm`, and press `Enter`. Then `n` jumps to the next line with this word.",
+        "Press `q` to leave. `less` only shows the file, so you cannot change anything by accident.",
+      ],
+      example: { command: "head -n 5 house-book.txt", output: "The house book of the library\n\n1 January: A quiet day.\n2 January: I found a feather between two books.\n3 January: Omar cleaned the windows.", directory: `${root}/stand` },
+    },
+    practice: {
+      startDirectory: `${root}/stand`,
+      steps: [
+        { instruction: "Open the book with `less house-book.txt`. Look at a few pages with `Space`, and leave with `q`.", command: "less house-book.txt", key: "q" },
+        { instruction: "Open it again with `less house-book.txt`. Search with `/storm` and `Enter`, press `n` a few times, and leave with `q`.", command: "less house-book.txt", key: "q" },
+      ],
+    },
+    task: {
+      startDirectory: root,
+      description: "Where did Edda sit on 28 May? Look in `stand/house-book.txt`. Then go to this place in the directory `corners`.",
+      discovery: "By the clock! Edda left in a hurry, and lost the key somewhere around here.",
+      hints: ["Open the book with `less`, and search for `Edda`. The name is there more than once, so press `n` until you see 28 May.", "Type `less stand/house-book.txt`, search with `/28 May`, and leave with `q`. Then type `cd corners/clock`."],
+      checks: [{ type: "currentDirectory", path: `${root}/corners/clock` }],
+      solution: ["less stand/house-book.txt", "q", "cd corners/clock"],
+    },
+    quiz: [
+      {
+        id: "q1", question: "Why is `less` better than `cat` for a long file?",
+        options: ["It shows one page at a time", "It makes the file shorter", "It prints fewer words"], correctIndex: 0,
+        explanation: "You read at your own speed, and you can go back.",
+      },
+      {
+        id: "q2", question: "You are in `less`. How do you look for the word `moon`?",
+        options: ["Type `/moon` and press `Enter`", "Type `grep moon`", "Press `m`"], correctIndex: 0,
+        explanation: "The `/` starts a search. After that, `n` goes to the next place.",
+      },
+      {
+        id: "q3", question: "How do you leave `less`?",
+        options: ["Press `q`", "Type `exit`", "Close the terminal"], correctIndex: 0,
+        explanation: "The `q` is for \"quit\". It works in many programs that fill the terminal.",
       },
     ],
   },
@@ -316,7 +375,7 @@ export const libraryStages: Stage[] = [
   {
     id: "lib-man",
     title: "Ask for help",
-    command: "man",
+    command: "man, whatis",
     kind: "normal",
     mapPosition: stagePositions["lib-man"],
     storyLine: "The great clock has a lock with numbers. We can count, but the computer counts faster, {name}. Let's find out how to ask it.",
@@ -326,7 +385,8 @@ export const libraryStages: Stage[] = [
         "`man` means \"manual\". `man tail` explains the `tail` command and lists its options.",
         "Most commands also explain themselves with `--help`, such as `tail --help`.",
         "The text can be long. Scroll up to its start, and look for the word you need. On a real computer, press `q` to leave `man`.",
-        "`history` is another good helper. It lists the commands you typed before.",
+        "`whatis tail` says in one line what `tail` does.",
+        "And if you do not know the name of a command? `apropos copy` lists the commands that have something to do with copying.",
       ],
       example: {
         command: "head --help", directory: root,
@@ -337,7 +397,8 @@ export const libraryStages: Stage[] = [
       startDirectory: root,
       steps: [
         { instruction: "Open the manual for `tail`: `man tail`.", command: "man tail" },
-        { instruction: "Now list your earlier commands with `history`.", command: "history" },
+        { instruction: "Get only one line about it: `whatis tail`.", command: "whatis tail" },
+        { instruction: "Now look for commands that copy something: `apropos copy`.", command: "apropos copy" },
       ],
     },
     task: {
@@ -360,9 +421,9 @@ export const libraryStages: Stage[] = [
         explanation: "Most commands print a short explanation when you add `--help`.",
       },
       {
-        id: "q3", question: "What does `history` show?",
-        options: ["The commands you typed before", "The oldest files", "Who used the computer"], correctIndex: 0,
-        explanation: "It helps when you want to use an earlier command again.",
+        id: "q3", question: "You want to sort a file, but you do not know the command. What helps?",
+        options: ["`apropos sort`", "`whatis file`", "`cat sort`"], correctIndex: 0,
+        explanation: "`apropos` looks for your word in the descriptions of all commands.",
       },
     ],
   },
@@ -393,6 +454,7 @@ export const libraryStages: Stage[] = [
         { command: "cat", meaning: "print a file" },
         { command: "head", meaning: "print the first lines, -n for how many" },
         { command: "tail", meaning: "print the last lines, -n for how many" },
+        { command: "less", meaning: "read a long file, q to leave" },
         { command: "grep", meaning: "print matching lines, -r for a directory" },
         { command: "find", meaning: "find files by name" },
         { command: "man", meaning: "explain a command" },

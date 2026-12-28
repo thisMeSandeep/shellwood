@@ -120,6 +120,56 @@ export const workshopStages: Stage[] = [
     ],
   },
   {
+    id: "fs-nano",
+    title: "Write on the label",
+    command: "nano",
+    kind: "normal",
+    mapPosition: stagePositions["fs-nano"],
+    storyLine: "Somebody painted this sign in a hurry. Hamsters? In a workshop? We need a way to change words.",
+    files: { ...files, [`${root}/signs/shelf.txt`]: "Hamsters and saws\nPlease put everything back.\n" },
+    learn: {
+      lines: [
+        "`touch` makes empty files. To write in a file, you need an editor. `nano` is a small one that works in the terminal.",
+        "`nano note.txt` opens the file and fills the terminal. Move with the arrow keys, and type as usual. If there is no such file, `nano` makes it when you save.",
+        "`Ctrl+O` saves. `nano` shows the name of the file, and `Enter` says yes. On a small screen, use the buttons.",
+        "`Ctrl+X` leaves `nano`. If you did not save, it asks you first.",
+      ],
+      example: { command: "nano note.txt", output: "nano              note.txt\n\nBuy more nails.\n\n[ Wrote 1 line ]", directory: `${root}/signs` },
+    },
+    practice: {
+      startDirectory: `${root}/signs`,
+      steps: [
+        { instruction: "Open a new file with `nano note.txt`. Type a few words. Save with `Ctrl+O` and `Enter`, and leave with `Ctrl+X`.", command: "nano note.txt", key: "Ctrl+X", edit: "Buy more nails.\n" },
+        { instruction: "Open it again with `nano note.txt`. Your words are still there! Leave with `Ctrl+X`.", command: "nano note.txt", key: "Ctrl+X" },
+      ],
+    },
+    task: {
+      startDirectory: `${root}/signs`,
+      description: "The sign in `shelf.txt` says `Hamsters and saws`. Change the wrong word to `Hammers`, and keep everything else.",
+      discovery: "\"Hammers and saws.\" Much better. The hamsters can sleep somewhere else.",
+      hints: ["Open the file in the editor, change the word, and save before you leave.", "Type `nano shelf.txt`. Change the word, press `Ctrl+O` and `Enter`, and then `Ctrl+X`."],
+      checks: [{ type: "file", path: `${root}/signs/shelf.txt`, exactly: "Hammers and saws\nPlease put everything back." }],
+      solution: ["nano shelf.txt", { edit: "Hammers and saws\nPlease put everything back.\n" }],
+    },
+    quiz: [
+      {
+        id: "q1", question: "What is `nano`?",
+        options: ["A program for changing the text in a file", "A command that deletes small files", "A very small directory"], correctIndex: 0,
+        explanation: "`nano` is a text editor. It works inside the terminal.",
+      },
+      {
+        id: "q2", question: "Which keys save the file in `nano`?",
+        options: ["`Ctrl+O`", "`Ctrl+X`", "The arrow keys"], correctIndex: 0,
+        explanation: "The O is for \"write out\". `Ctrl+X` is for \"exit\".",
+      },
+      {
+        id: "q3", question: "You changed a file, and press `Ctrl+X` without saving. What happens?",
+        options: ["`nano` asks if you want to save", "Your changes are lost at once", "The file is deleted"], correctIndex: 0,
+        explanation: "`nano` never throws your changes away without asking.",
+      },
+    ],
+  },
+  {
     id: "fs-cp",
     title: "Make a copy",
     command: "cp",
@@ -373,6 +423,7 @@ export const workshopStages: Stage[] = [
       recap: [
         { command: "mkdir", meaning: "make a directory" },
         { command: "touch", meaning: "make an empty file" },
+        { command: "nano", meaning: "change the text in a file" },
         { command: "cp", meaning: "copy, with -r for a directory" },
         { command: "mv", meaning: "move or rename" },
         { command: "rm", meaning: "delete, with -r for a directory" },

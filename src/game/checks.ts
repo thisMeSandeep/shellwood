@@ -50,6 +50,7 @@ const tidy = (command: string) => command.replace(/\s*(2?>>?|\||(?<![&>])&(?![&>
 
 export function practiceStepDone(step: PracticeStep, result: ShellResult): boolean {
   if (tidy(result.command) !== tidy(step.command) || result.key !== step.key) return false;
+  if (step.edit !== undefined && !result.saved) return false;
   if (step.key) return true;
   const stopped = result.exitCode === 130;
   return !stopped && (result.exitCode !== 0) === Boolean(step.fails);

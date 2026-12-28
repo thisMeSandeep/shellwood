@@ -8,6 +8,8 @@ export const stagePositions: Record<string, Point> = {
   "pow-stop": { x: 540, y: 660 },
   "pow-jobs": { x: 740, y: 580 },
   "pow-kill": { x: 566, y: 432 },
+  "pow-env": { x: 706, y: 402 },
+  "pow-alias": { x: 842, y: 430 },
   "pow-wheel": { x: 980, y: 436 },
 };
 
@@ -31,6 +33,10 @@ const objects: MapObject[] = [
   ]),
   { image: "boiler-loud-1", frames: ["boiler-loud-1", "boiler-loud-2", "boiler-loud-3"], x: 566, y: 384, until: "pow-kill" },
   { image: "boiler-calm-1", frames: slow("boiler-calm-1", "boiler-calm-2"), x: 566, y: 384, from: "pow-kill" },
+  { image: "signal-lamp", x: 706, y: 366, until: "pow-env" },
+  { image: "signal-lamp-1", frames: slow("signal-lamp-1", "signal-lamp-1", "signal-lamp-2"), x: 706, y: 366, from: "pow-env" },
+  { image: "settings-box", x: 770, y: 378, until: "pow-alias" },
+  { image: "settings-box-open-1", frames: slow("settings-box-open-1", "settings-box-open-2"), x: 770, y: 378, from: "pow-alias" },
   { image: "power-hall-1", frames: ["1", "1", "2", "1", "1", "1", "2", "2", "1", "2", "1", "1"].map((n) => `power-hall-${n}`), x: 980, y: 390, until: "pow-wheel" },
   { image: "power-hall-lit-1", frames: slow("power-hall-lit-1", "power-hall-lit-2", "power-hall-lit-3"), x: 980, y: 390, from: "pow-wheel" },
   ...[80, 240, 400, 560, 720].flatMap((x): MapObject[] => [
@@ -38,14 +44,14 @@ const objects: MapObject[] = [
   ]),
   // Always there
   ...at("lamp", [250, 520], [440, 690], [640, 670], [680, 440], [430, 470], [1180, 480], [800, 450]),
-  ...at("transformer", [760, 384], [1200, 384]), ...at("hay", [960, 690], [986, 700], [1170, 760], [780, 730]),
-  ...at("crate", [656, 384], [680, 390]), ...at("barrel", [476, 386], [456, 392]), ...at("signpost", [70, 552]),
+  ...at("transformer", [1200, 384]), ...at("hay", [960, 690], [986, 700], [1170, 760], [780, 730]),
+  ...at("crate", [642, 366], [660, 374]), ...at("barrel", [476, 386], [456, 392]), ...at("signpost", [70, 552]),
   ...at("bench", [330, 720], [240, 470]), ...at("fence", [560, 770], [656, 770]),
   ...at("tree-green", [40, 180], [190, 170], [330, 120], [470, 190], [620, 120], [720, 190], [60, 390], [250, 390], [1250, 330], [30, 640], [440, 800], [1240, 620], [700, 810], [340, 340], [880, 110], [1080, 100]),
   ...at("tree-gold", [110, 120], [400, 210], [560, 80], [1230, 180], [330, 800], [1180, 90]),
   ...at("birch-green", [260, 210], [540, 210], [680, 90], [1150, 60], [400, 330], [1262, 760], [780, 80], [980, 70]),
   ...at("birch-gold", [130, 250], [810, 190], [30, 780], [420, 90]),
-  ...at("bush-green", [330, 400], [680, 330], [500, 720], [1230, 540], [60, 600], [830, 520]), ...at("bush-flower", [160, 380], [450, 560], [1150, 560], [640, 560], [310, 660]), ...at("bush-gold", [980, 580], [250, 330]),
+  ...at("bush-green", [330, 400], [668, 300], [500, 720], [1230, 540], [60, 600], [830, 520]), ...at("bush-flower", [160, 380], [450, 560], [1150, 560], [640, 560], [310, 660]), ...at("bush-gold", [980, 580], [250, 330]),
 ];
 
 export const powerLayout: Layout = {
@@ -58,7 +64,9 @@ export const powerLayout: Layout = {
     "pow-stop": [{ x: 440, y: 644 }],
     "pow-jobs": [{ x: 660, y: 636 }],
     "pow-kill": [{ x: 700, y: 506 }, { x: 610, y: 484 }],
-    "pow-wheel": [{ x: 660, y: 398 }, { x: 800, y: 426 }],
+    "pow-env": [{ x: 640, y: 404 }],
+    "pow-alias": [],
+    "pow-wheel": [],
   },
   exitPath: [{ x: 980, y: 436 }, { x: 1100, y: 440 }, { x: 1200, y: 436 }, { x: 1310, y: 430 }],
   objects,
@@ -68,6 +76,8 @@ export const powerLayout: Layout = {
     { x: 340, y: 508, radius: 56, from: "pow-top" },
     { x: 540, y: 570, radius: 50, from: "pow-stop" },
     ...[[866, 642], [1080, 682]].map(([x, y]) => ({ x, y, radius: 50, from: "pow-jobs" })),
+    { x: 706, y: 298, radius: 70, from: "pow-env" },
+    { x: 770, y: 346, radius: 40, from: "pow-alias" },
     { x: 566, y: 358, radius: 66 },
     ...[880, 930, 1030, 1080].map((x) => ({ x, y: 340, radius: 58, from: "pow-wheel" })),
     { x: 980, y: 220, radius: 90, from: "pow-wheel" },

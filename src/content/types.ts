@@ -15,6 +15,7 @@ export interface Stage {
   locks?: Record<string, string>; // owner, group and permissions of some paths, such as "rosa:cooks rw-r-----"
   programs?: Programs; // what is running, and what the scripts do
   network?: Network; // the other computers
+  history?: string[]; // commands that somebody typed here before the player
   learn: { lines: string[]; example?: Example; recap?: { command: string; meaning: string }[] };
   practice?: { startDirectory: string; steps: PracticeStep[] };
   task: {
@@ -23,7 +24,7 @@ export interface Stage {
     discovery?: string; // what Mira says about the thing the player found
     hints: string[];
     checks: Check[];
-    solution: string[]; // used by the automated test; keys such as "Ctrl+C" are pressed, not typed
+    solution: (string | { edit: string })[]; // used by the automated test; keys such as "Ctrl+C" are pressed, not typed. "edit" is the text to save in nano
   };
   quiz: QuizQuestion[];
 }
@@ -40,6 +41,7 @@ export interface PracticeStep {
   command: string;
   fails?: boolean; // the command must show an error here
   key?: Key; // the player ends or pauses the program with this key
+  edit?: string; // the player must save something in nano. The automated test saves this text
 }
 
 export interface QuizQuestion {

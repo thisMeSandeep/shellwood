@@ -193,6 +193,16 @@ input[type="range"], input[type="radio"] { accent-color: var(--orange); }
 .terminal input { flex: 1; min-width: 0; padding: 0.1rem 0; border: 0; outline: 0; background: transparent; caret-color: var(--lamp); }
 .terminal form:focus-within { box-shadow: 0 2px var(--night-line); }
 .phone-keys { display: none; }
+.full-screen { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.pager { position: relative; flex: 1; min-height: 0; padding: 0.4rem max(1.25rem, calc(50vw - 34rem)); overflow: auto; outline: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pager mark { background: var(--lamp); color: var(--ink); }
+.program-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.5rem max(1.25rem, calc(50vw - 34rem)); background: var(--night-line); }
+.program-line .status, .program-line form { flex: 1 1 12rem; min-width: 0; }
+.program-line input { flex: 1; font: inherit; color: inherit; }
+.editor-title { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2rem max(1.25rem, calc(50vw - 34rem)); background: var(--cream); color: var(--ink); }
+.editor-title span { min-width: 5rem; }
+.editor-title span:last-child { text-align: right; }
+.full-screen textarea { flex: 1; min-height: 4rem; padding: 0.4rem max(1.25rem, calc(50vw - 34rem)); border: 0; outline: 0; background: transparent; color: inherit; font: inherit; caret-color: var(--lamp); resize: none; }
 .example h2 { margin-bottom: 0.6rem; color: #9fb9b5; font-size: 1.05rem; }
 .example dl { display: grid; gap: 0.2rem; margin: 0; }
 .example dl div { display: flex; gap: 1rem; }

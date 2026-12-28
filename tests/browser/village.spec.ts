@@ -38,7 +38,7 @@ test("a player finishes the village, and the workshop opens", async ({ page }) =
   await expect(page.getByText("The village is safe, Asha.")).toBeVisible();
   await expect(page.locator(".badge").first()).toContainText("Traveller");
   await page.getByRole("button", { name: "To the world map" }).click();
-  await expect(page.getByText("0 of 7 stages complete")).toBeVisible();
+  await expect(page.getByText("0 of 8 stages complete")).toBeVisible();
   await expect.poll(() => page.locator(".world-picture").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(480);
   await expect(page.locator(".counts")).toContainText("590");
   await expect(page.locator(".counts")).toContainText("255");

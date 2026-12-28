@@ -115,6 +115,25 @@ function shelves(labels: boolean): Canvas {
   return c;
 }
 
+/** A painted sign. Before it is corrected, it shows a hamster. */
+function toolSign(right: boolean): Canvas {
+  const c = new Canvas(92, 74), { cx, base } = centre(c);
+  for (const x of [cx - 26, cx + 21]) c.box(x, base - 34, 6, 34, wood[2], INK);
+  c.box(cx - 38, base - 62, 77, 40, (x, y) => ((y - base) % 13 === 0 ? wood[3] : hash(x >> 2, y, 6) > 0.9 ? wood[4] : wood[5]), INK);
+  c.rect(cx - 36, base - 60, 73, 2, "#f4dcab");
+  const y = base - 43;
+  if (right) for (const x of [cx - 27, cx - 13]) { c.box(x + 1, y - 5, 4, 16, "#a63d2e", INK); c.box(x - 3, y - 9, 12, 7, stone[3], INK); }
+  else {
+    // Round, happy and in the wrong place
+    c.ellipse(cx - 19, y + 1, 12, 9, INK); c.ellipse(cx - 19, y + 1, 11, 8, "#d9984e"); c.ellipse(cx - 17, y + 4, 7, 5, "#fbf3df");
+    for (const x of [cx - 26, cx - 13]) { c.ellipse(x, y - 7, 3, 3, INK); c.ellipse(x, y - 7, 2, 2, "#e8a98c"); }
+    c.rect(cx - 24, y - 2, 2, 3, INK); c.rect(cx - 16, y - 2, 2, 3, INK); c.rect(cx - 20, y + 1, 2, 2, "#c95d5d");
+  }
+  handSaw(c, cx + 12, y - 4);
+  c.outline(INK);
+  return c;
+}
+
 function handcart(full: boolean): Canvas {
   const c = new Canvas(78, 48);
   if (full) {
@@ -253,6 +272,8 @@ export const workshopImages = (): Record<string, Canvas> => ({
   "office-lit": grounded(office(true, true), 80, 9),
   shelves: grounded(shelves(false), 38, 4),
   "shelves-labels": grounded(shelves(true), 38, 4),
+  "sign-hamster": grounded(toolSign(false), 34, 4),
+  "sign-hammer": grounded(toolSign(true), 34, 4),
   handcart: grounded(handcart(false), 42, 5),
   "handcart-full": grounded(handcart(true), 42, 5),
   "tools-ground": toolsOnGround(),

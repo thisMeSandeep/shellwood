@@ -11,7 +11,7 @@ const ids = library.stages.map((s) => s.id);
 for (const [from, to] of [[0, 2], [2, 4]]) test(`stages ${from + 1} and ${to} of the library`, async ({ page }) => {
   const check = watch(page);
   await startWith(page, [...before, ...ids.slice(0, from)]);
-  await expect(page.getByText(`${from} of 7 stages complete`)).toBeVisible();
+  await expect(page.getByText(`${from} of 8 stages complete`)).toBeVisible();
   await page.getByRole("button", { name: "Enter", exact: true }).click();
   await playStages(page, library, library.stages.slice(from, to));
   await expect(page.getByRole("button", { name: "Begin" })).toBeEnabled({ timeout: 15_000 });
@@ -22,9 +22,9 @@ for (const [from, to] of [[0, 2], [2, 4]]) test(`stages ${from + 1} and ${to} of
 
 test("the last three stages of the library, until the great lamp burns", async ({ page }) => {
   const check = watch(page);
-  await startWith(page, [...before, ...ids.slice(0, 4)]);
+  await startWith(page, [...before, ...ids.slice(0, 5)]);
   await page.getByRole("button", { name: "Enter", exact: true }).click();
-  await playStages(page, library, library.stages.slice(4));
+  await playStages(page, library, library.stages.slice(5));
   await expect(page.getByText("The great lamp is burning again")).toBeVisible();
   await page.waitForTimeout(2200);
   await shot(page, "library-finished");
@@ -43,11 +43,17 @@ test("the last three stages of the library, until the great lamp burns", async (
   check();
 });
 
+test("stage 5 of the library", async ({ page }) => {
+  await startWith(page, [...before, ...ids.slice(0, 4)]);
+  await page.getByRole("button", { name: "Enter", exact: true }).click();
+  await playStages(page, library, library.stages.slice(4, 5));
+});
+
 test("a long manual page can be read from its start", async ({ page }) => {
-  await startWith(page, [...before, ...ids.slice(0, 5)]);
+  await startWith(page, [...before, ...ids.slice(0, 6)]);
   await page.getByRole("button", { name: "Enter", exact: true }).click();
   await page.getByRole("button", { name: "Begin" }).click({ timeout: 15_000 });
-  const { learn, practice } = library.stages[5];
+  const { learn, practice } = library.stages[6];
   for (let n = 0; n < learn.lines.length; n++) await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Try it" }).click();
   for (const step of practice!.steps) await type(page, step.command);

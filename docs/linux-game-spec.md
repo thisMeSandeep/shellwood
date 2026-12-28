@@ -10,7 +10,7 @@ A free 2D browser game for learning Linux commands. Each module is a place on a 
 
 ### In version 1
 
-- World map with 7 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 7 stages), the **Library** (Reading and Searching, 7 stages), the **Factory** (Pipes and Text, 8 stages), the **Castle** (Permissions, 6 stages), the **Power Station** (Processes, 6 stages) and the **Harbour** (Networking, 6 stages) can all be played.
+- World map with 7 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 8 stages), the **Library** (Reading and Searching, 8 stages), the **Factory** (Pipes and Text, 9 stages), the **Castle** (Permissions, 6 stages), the **Power Station** (Processes, 8 stages) and the **Harbour** (Networking, 6 stages) can all be played.
 - An ending: when all places are finished, Mira says goodbye on the world map and shows the title, level and stars.
 - A place opens when the place before it is finished. Clouds cover the places that are not open.
 - Each place has its own map, which changes after every finished stage.
@@ -201,7 +201,7 @@ learn -> practise -> task -> quiz -> result
 
 ### Terminal component
 
-Build it as a plain React component: a scrollable output area and a real HTML `<input>`. Only `top` fills the screen, and it is drawn as plain text, so a terminal emulator library is not needed. A real input also works with phone keyboards and screen readers.
+Build it as a plain React component: a scrollable output area and a real HTML `<input>`. Only `top`, `less` and `nano` fill the terminal. `top` is drawn as plain text, and `less` and `nano` are small React components (`FullScreen.tsx`), so a terminal emulator library is not needed. A real input also works with phone keyboards and screen readers.
 
 Required:
 
@@ -210,6 +210,8 @@ Required:
 - Tab completion for file and directory names
 - `Ctrl+L` and `clear` to clear the output
 - Errors in a different colour, together with their text
+- `less` turns pages with `Space` and `b`, searches with `/` and `n`, and only `q` leaves it. `nano` saves with `Ctrl+O` and `Enter`, and asks before `Ctrl+X` throws changes away. Every key also has a button, for phones
+- A line with `!!` or `!5` is shown in full before its output
 - Only one command runs at a time; disable input until it finishes
 - Output of a running program appears line by line, and background programs can print between commands
 
@@ -230,11 +232,14 @@ interface ShellResult {
   program?: string; // the name of that program
   notice?: string; // news about background jobs
   host?: string; // the other computer where the player is now, after ssh
+  recalled?: string; // the whole command, if the player used !! or !5
+  saved?: boolean; // the player saved a file in nano
 }
 
 interface GameShell {
   run(command: string): Promise<ShellResult>;
-  press(key: Key): void; // Ctrl+C, Ctrl+Z or q
+  press(key: Key): void; // Ctrl+C, Ctrl+Z, Ctrl+X or q
+  save(text: string): Promise<string>; // saves the file that is open in nano, and returns what nano says
   listen(listener: (event: ShellEvent) => void): () => void; // live output
   takeNotices(): string;
   findProcess(name: string): { paused: boolean; background: boolean } | null;
@@ -274,7 +279,10 @@ These points were checked by running version 3.6.5.
    - The terminal listens to the shell for live output. A program in front ends with `Ctrl+C`, pauses with `Ctrl+Z`, and `top` closes with `q`. The same keys are buttons, for phones.
    - Leaving a stage or pressing "Reset files" stops every program.
    - A program inside a pipe, such as `./fan.sh | head`, cannot run live.
-7. **Size:** the shell adds about 380 KB compressed. Load it only when a stage opens.
+7. **`!!` and aliases do nothing.** `src/shell/lines.ts` puts the earlier command or the long command into the line before it runs. A stage can give the shell older commands in `history`.
+8. **Every variable reaches every program**, because the shell starts again for each line. `gameShell.ts` remembers which variables were exported and passes only those. A script that starts with `./` runs as `bash ./script`, because the library would show it all variables. If there is a `~/.bashrc`, the shell reads it before the first command.
+9. **`less`, `nano`, `whatis`, `apropos`, `who` and `wget` do not exist.** `helpCommands.ts`, `processes.ts` and `network.ts` add them. `less` and `nano` only work as the last command of a line.
+10. **Size:** the shell adds about 380 KB compressed. Load it only when a stage opens.
 
 Set `HOME` to `/home/player`.
 
@@ -315,6 +323,7 @@ interface Stage {
   locks?: Record<string, string>; // absolute path -> "owner:group rw-r--r--"
   programs?: Programs; // the processes that are running, and what each script does
   network?: Network; // the other computers, with their addresses, pages and files
+  history?: string[]; // commands that somebody typed here before the player
   learn: { lines: string[]; example?: { command: string; output: string; directory?: string } };
   practice?: { startDirectory: string; steps: PracticeStep[] };
   task: {
@@ -330,7 +339,8 @@ interface PracticeStep {
   instruction: string;
   command: string;
   fails?: boolean; // the command must show an error here
-  key?: "Ctrl+C" | "Ctrl+Z" | "q"; // the player ends or pauses the program with this key
+  key?: "Ctrl+C" | "Ctrl+Z" | "Ctrl+X" | "q"; // the player ends or pauses the program with this key
+  edit?: string; // the player must save something in nano; the automated test saves this text
 }
 
 interface QuizQuestion {
@@ -415,7 +425,7 @@ Save the best star result.
 | 17 to 27 | Trailblazer |
 | 28 and above | Master Explorer |
 
-- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. Perfect play in all seven places gives 9,100 points (level 37, Master Explorer) and 3,885 coins.
+- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. Perfect play in all seven places gives 10,000 points (level 41, Master Explorer) and 4,245 coins.
 - Show a short message with sound when the title changes.
 - Points never decrease. Coins decrease only through the shop.
 
@@ -444,7 +454,7 @@ Save the best star result.
 - Show a preview before purchase and ask for confirmation.
 - If the player has too few coins, disable the button and show how many more are needed.
 - A bought item is put on at once.
-- All items cost 3,050 coins, and the seven places pay at most 3,885.
+- All items cost 3,050 coins, and the seven places pay at most 4,245.
 
 ## 8. Saved data
 

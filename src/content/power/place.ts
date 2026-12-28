@@ -18,6 +18,8 @@ export const power: Place = {
     "/home/player/power/tests": { label: "tests", at: stagePositions["pow-stop"] },
     "/home/player/power/windmills": { label: "windmills", at: stagePositions["pow-jobs"] },
     "/home/player/power/boiler": { label: "boiler", at: stagePositions["pow-kill"] },
+    "/home/player/power/signals": { label: "signals", at: stagePositions["pow-env"] },
+    "/home/player/power/office": { label: "office", at: stagePositions["pow-alias"] },
     "/home/player/power/hall": { label: "hall", at: stagePositions["pow-wheel"] },
   },
   finishedLine: "Every lamp on the island is steady again, {name}. You see what is running now, and you know what to stop.",

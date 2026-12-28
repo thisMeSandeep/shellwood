@@ -22,6 +22,7 @@ const computers: Record<string, Computer> = {
   lighthouse: {
     address: "10.0.0.7",
     greeting: "Welcome to the lighthouse. Please do not wake the seagulls.",
+    people: ["iris"],
     pages: { "/": text("This is the lighthouse.", "Please do not feed the seagulls.") },
     files: {
       [`${away}/shell.txt`]: text("A pink shell from the beach."),
@@ -32,7 +33,8 @@ const computers: Record<string, Computer> = {
   "weather-station": {
     address: "10.0.0.9",
     pages: {
-      "/": text("Welcome to the weather station.", "Our pages: today.txt, tomorrow.txt"),
+      "/": text("Welcome to the weather station.", "Our pages: today.txt, tomorrow.txt, moon.txt"),
+      "/moon.txt": text("Tonight: a full moon, and no clouds."),
       "/today.txt": text("Today: strong wind from the north.", "Small ships must stay in the harbour."),
       "/tomorrow.txt": tomorrow,
     },
@@ -163,7 +165,7 @@ export const harbourStages: Stage[] = [
     ...base,
     id: "net-curl",
     title: "Fetch a message",
-    command: "curl",
+    command: "curl, wget",
     kind: "normal",
     mapPosition: stagePositions["net-curl"],
     storyLine: "The captains are nervous. Is a storm coming? The weather station knows, but it is far away. We must ask its server.",
@@ -173,6 +175,7 @@ export const harbourStages: Stage[] = [
         "`curl weather-station` asks the server for its first page, and prints the answer in the terminal.",
         "A server can have many pages. The name of a page comes after a `/`, as in a path: `weather-station/today.txt`.",
         "With `-o` and a name, `curl` saves the answer into a file and does not print it: `curl -o today.txt weather-station/today.txt`.",
+        "`wget` is another tool for this. It always saves the page in a file, with the same name as the page.",
         "On the internet, addresses often start with `https://`. This game has its own small network, so you cannot reach the internet from here.",
       ],
       example: { command: "curl lighthouse", output: "This is the lighthouse.\nPlease do not feed the seagulls.", directory: root },
@@ -184,6 +187,7 @@ export const harbourStages: Stage[] = [
         { instruction: "Now read one page: `curl weather-station/today.txt`.", command: "curl weather-station/today.txt" },
         { instruction: "Save the same page into a file: `curl -o today.txt weather-station/today.txt`. A real `curl` also shows its progress here.", command: "curl -o today.txt weather-station/today.txt" },
         { instruction: "Nothing was printed, so look into the file: `cat today.txt`.", command: "cat today.txt" },
+        { instruction: "Now the other tool, which saves without any option: `wget weather-station/moon.txt`.", command: "wget weather-station/moon.txt" },
       ],
     },
     task: {
@@ -216,7 +220,7 @@ export const harbourStages: Stage[] = [
     ...base,
     id: "net-ssh",
     title: "Visit another harbour",
-    command: "ssh, exit",
+    command: "ssh, who",
     kind: "normal",
     mapPosition: stagePositions["net-ssh"],
     storyLine: "The lighthouse is dark, and the keeper is on holiday. The answer must be in the computer up there. We can go in without climbing one step!",
@@ -226,6 +230,7 @@ export const harbourStages: Stage[] = [
         "You say who you are and where you want to go: `ssh player@lighthouse`. Read the `@` as \"at\".",
         "Look at the prompt after that. It changes to `player@lighthouse`. The prompt always tells you which computer you are on.",
         "The other computer has its own files. Your files from here are not there.",
+        "Other people can work on the same computer at the same time. `who` shows who is there.",
         "Type `exit` to come back.",
         "Most computers ask for a password or a key first. The lighthouse already knows you, so it opens the door.",
       ],
@@ -236,7 +241,8 @@ export const harbourStages: Stage[] = [
       steps: [
         { instruction: "Go to the computer of the lighthouse: `ssh player@lighthouse`.", command: "ssh player@lighthouse" },
         { instruction: "Look at your new prompt. Where are you? Ask the computer: `hostname`.", command: "hostname" },
-        { instruction: "Come back: `exit`.", command: "exit" },
+        { instruction: "You are not alone! Look who is there: `who`.", command: "who" },
+        { instruction: "Iris writes songs up there. Let's not disturb the music. Come back: `exit`.", command: "exit" },
       ],
     },
     task: {

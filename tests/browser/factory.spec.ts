@@ -12,7 +12,7 @@ const ids = factory.stages.map((s) => s.id);
 for (const [from, to] of [[0, 2], [2, 4], [4, 6]]) test(`stages ${from + 1} and ${to} of the factory`, async ({ page }) => {
   const check = watch(page);
   await startWith(page, [...before, ...ids.slice(0, from)]);
-  await expect(page.getByText(`${from} of 8 stages complete`)).toBeVisible();
+  await expect(page.getByText(`${from} of 9 stages complete`)).toBeVisible();
   await page.getByRole("button", { name: "Enter", exact: true }).click();
   await playStages(page, factory, factory.stages.slice(from, to));
   await expect(page.getByRole("button", { name: "Begin" })).toBeEnabled({ timeout: 15_000 });
@@ -21,7 +21,7 @@ for (const [from, to] of [[0, 2], [2, 4], [4, 6]]) test(`stages ${from + 1} and 
   check();
 });
 
-test("the last two stages of the factory, until the train is ready", async ({ page }) => {
+test("the last three stages of the factory, until the train is ready", async ({ page }) => {
   const check = watch(page);
   await startWith(page, [...before, ...ids.slice(0, 6)], 0, 400);
   await page.getByRole("button", { name: "Enter", exact: true }).click();

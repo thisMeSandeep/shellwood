@@ -43,14 +43,26 @@ export async function type(page: Page, command: string) {
   await page.keyboard.press("Enter");
 }
 
-const buttons: Record<string, string> = { "Ctrl+C": "Stop (Ctrl+C)", "Ctrl+Z": "Pause (Ctrl+Z)", q: "Leave (q)" };
+const buttons: Record<string, string> = { "Ctrl+C": "Stop (Ctrl+C)", "Ctrl+Z": "Pause (Ctrl+Z)", "Ctrl+X": "Leave (Ctrl+X)", q: "Leave (q)" };
 /** Presses a key for the program that runs now. The phone has buttons for these keys. */
 export async function pressKey(page: Page, key: string) {
   const button = page.getByRole("button", { name: buttons[key], exact: true });
   await expect(button).toBeVisible();
   if (test.info().project.name === "phone") await button.click();
-  else await page.keyboard.press(key.replace("Ctrl", "Control").replace(/[CZ]$/, (letter) => letter.toLowerCase()));
+  else await page.keyboard.press(key.replace("Ctrl", "Control").replace(/[CZX]$/, (letter) => letter.toLowerCase()));
   await expect(button).toBeHidden();
+}
+
+/** Writes a text in nano, saves it and leaves. The phone uses the buttons. */
+export async function writeInNano(page: Page, text: string) {
+  await page.getByLabel("Text of the file").fill(text);
+  for (const [key, label] of [["Control+o", "Save (Ctrl+O)"], ["Enter", "Yes (Enter)"], ["Control+x", "Leave (Ctrl+X)"]]) {
+    const button = page.getByRole("button", { name: label, exact: true });
+    await expect(button).toBeVisible();
+    if (test.info().project.name === "phone") await button.click();
+    else await page.keyboard.press(key);
+  }
+  await expect(page.getByLabel("Text of the file")).toBeHidden();
 }
 
 /** Plays one open stage from its first line to its result. */
@@ -62,15 +74,17 @@ export async function playStage(page: Page, stage: Stage, label: string, wrongFi
     for (const step of stage.practice.steps) {
       await expect(page.locator(".speech")).toContainText(plain(step.instruction));
       await type(page, step.command);
-      if (step.key) await pressKey(page, step.key);
+      if (step.edit !== undefined) await writeInNano(page, step.edit);
+      else if (step.key) await pressKey(page, step.key);
     }
     await page.getByRole("button", { name: "Go to the task" }).click();
   }
   await expect(page.locator(".speech")).toContainText(plain(stage.task.description));
   for (const command of stage.task.solution) {
+    if (typeof command !== "string") { await shot(page, `${label}-running`); await writeInNano(page, command.edit); continue; }
     if (buttons[command]) { await shot(page, `${label}-running`); await pressKey(page, command); continue; }
     await type(page, command);
-    await expect(page.locator(".typed", { hasText: command }).last()).toBeVisible();
+    if (!(await page.locator(".full-screen").isVisible())) await expect(page.locator(".typed", { hasText: command }).last()).toBeVisible();
   }
   await expect(page.getByText("Task complete")).toBeVisible();
   await expect(page.locator(".speech")).not.toContainText("{");

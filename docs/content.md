@@ -2,22 +2,22 @@
 
 This is the full list of what the game teaches: 8 modules, 57 stages. Each module is one place on the world map. Each stage teaches one idea and uses only commands that were taught earlier.
 
-45 stages are built. The 12 others are marked **New**: 5 in the built places and 7 in the Mines.
+50 stages are built. The 7 others, in the Mines, are marked **New**.
 
 | # | Place | Module | Stages | Commands | Status |
 |---|---|---|---|---|---|
 | 1 | Village | Navigation | 5 | `pwd` `ls` `cd` | **Built** |
-| 2 | Workshop | File System | 8 | `mkdir` `touch` `nano` `cp` `mv` `rm` `rmdir` and `*` | **Built**, 1 new stage |
-| 3 | Library | Reading and Searching | 8 | `cat` `head` `tail` `less` `grep` `find` `man` `whatis` `apropos` | **Built**, 1 new stage |
-| 4 | Factory | Pipes and Text | 9 | `echo` `>` `>>` `<` `\|` `wc` `history` `!!` `sort` `uniq` `cut` | **Built**, 1 new stage |
+| 2 | Workshop | File System | 8 | `mkdir` `touch` `nano` `cp` `mv` `rm` `rmdir` and `*` | **Built** |
+| 3 | Library | Reading and Searching | 8 | `cat` `head` `tail` `less` `grep` `find` `man` `whatis` `apropos` | **Built** |
+| 4 | Factory | Pipes and Text | 9 | `echo` `>` `>>` `<` `\|` `wc` `history` `!!` `sort` `uniq` `cut` | **Built** |
 | 5 | Castle | Permissions | 6 | `ls -l` `chmod` `whoami` `groups` `chown` `sudo` | **Built** |
-| 6 | Power Station | Processes | 8 | `ps` `top` `&` `jobs` `fg` `bg` `kill` `env` `export` `alias` `source` | **Built**, 2 new stages |
-| 7 | Harbour | Networking | 6 | `hostname` `ip` `ping` `curl` `wget` `ssh` `who` `scp` | **Built**, 2 stages grow |
+| 6 | Power Station | Processes | 8 | `ps` `top` `&` `jobs` `fg` `bg` `kill` `env` `export` `alias` `source` | **Built** |
+| 7 | Harbour | Networking | 6 | `hostname` `ip` `ping` `curl` `wget` `ssh` `who` `scp` | **Built** |
 | 8 | Mines | Storage and Archives | 7 | `df` `du` `free` `gzip` `gunzip` `file` `tar` | **New** |
 
 **Shell support** says whether the simulated shell (`just-bash` 3.6.5) can already run the commands:
 
-- **Ready:** the real command works. Every command in modules 1 to 4 was run and checked, except `man`, which the game adds itself.
+- **Ready:** the real command works. Every command in modules 1 to 4 was run and checked, except those that the game adds itself.
 - **Simulate:** we must write a small version of the command.
 
 The last stage of each module is a final task. It teaches nothing new, has no practise step and no quiz, and needs several commands together.
@@ -44,13 +44,13 @@ The last stage of each module is a final task. It teaches nothing new, has no pr
 
 **Problem:** The workshop's files are in the wrong places.
 **After this module the player can** create, edit, copy, move, rename and delete files and directories.
-**Shell support:** Ready, except `nano`: **Simulate**. It fills the terminal, as `top` does, and the phone gets buttons for its keys.
+**Shell support:** Ready. The game adds `nano`. It fills the terminal, as `top` does, and has buttons for its keys.
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|
 | 1. Build a shelf | `mkdir name`, `mkdir a b`, `mkdir -p a/b/c` | Creating directories, and several levels at once | Make a shelf inside a new directory |
 | 2. Blank labels | `touch name`, `touch a b` | Creating empty files. File endings are only part of the name. | Make two label files in one directory |
-| 3. Write on the label (**New**) | `nano file`, `Ctrl+O`, `Ctrl+X` | Changing the text in a file. `Ctrl+O` saves, `Ctrl+X` leaves. | Correct a wrong word on a label, and save it |
+| 3. Write on the label | `nano file`, `Ctrl+O`, `Ctrl+X` | Changing the text in a file. `Ctrl+O` saves, `Ctrl+X` leaves. | Correct a wrong word on a label, and save it |
 | 4. Make a copy | `cp file copy`, `cp file directory/`, `cp -r directory copy` | Source first, then destination. Directories need `-r`. | Copy the whole tools directory and keep the original |
 | 5. Move and rename | `mv file directory/`, `mv old new` | One command does both jobs | Put a tool in the right place and correct a wrong name |
 | 6. Clear the floor | `rm file`, `rmdir directory`, `rm -r directory` | Deleting is permanent: there is no recycle bin | Remove the rubbish and keep the good files |
@@ -65,17 +65,17 @@ The map changes after every stage: shelves appear, labels are added, a cart is p
 
 **Problem:** Important information is hidden in many books.
 **After this module the player can** read files, search inside them, find files by name, and look up help.
-**Shell support:** Ready. `man` is added by the game and shows the same text as `--help`. `less`, `whatis` and `apropos`: **Simulate**.
+**Shell support:** Ready. The game adds `man`, `less`, `whatis` and `apropos`. `man` shows the same text as `--help`.
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|
 | 1. Open a book | `cat file`, `cat a b` | Printing one or more files | Find the librarian's note and read it |
 | 2. First and last pages | `head file`, `tail file`, `-n 3` | Reading part of a long file. The default is 10 lines. | Read the last 3 lines of a visitor list |
-| 3. A very long book (**New**) | `less file`, `Space`, `/word`, `q` | Reading a long file page by page, searching in it, and leaving | Find the chapter about the lamp in a book of 300 lines |
+| 3. A very long book | `less file`, `Space`, `/word`, `n`, `q` | Reading a long file page by page, searching in it, and leaving | Find out where Edda sat on 28 May, in a book with a line for every day, and go there |
 | 4. Find the words | `grep word file`, `grep -i`, `grep -n` | Searching in a file, ignoring capital letters, line numbers | Find the line about a key in a long list |
 | 5. Search every shelf | `grep -r word directory`, `grep -v word file` | Searching a whole directory, and showing lines that do *not* match | Find which book mentions the secret room |
 | 6. Find the book | `find . -name "name"`, `find . -name "*.txt"`, `-type f`, `-type d` | Finding files by name. `find` looks at names, `grep` looks at contents. | Find a book on the wrong shelf and move it back |
-| 7. Ask for help | `man command`, `command --help`; **new:** `whatis command`, `apropos word` | Looking up an option instead of remembering it, and finding a command when you do not know its name | Look up the option of `grep` that counts lines, and use it |
+| 7. Ask for help | `man command`, `command --help`, `whatis command`, `apropos word` | Looking up an option instead of remembering it, and finding a command when you do not know its name | Look up the option of `grep` that counts lines, and use it |
 | 8. The missing page | Final task | | Follow the clues to the missing page and put it back |
 
 The stages tell one mystery: a note leads to a reader, a lost key, a secret room, a diary and a number. The map gets brighter on the way, until the great lamp burns again.
@@ -86,18 +86,18 @@ The stages tell one mystery: a note leads to a reader, a lost key, a secret room
 
 **Problem:** The machines must be connected to sort the goods.
 **After this module the player can** save output to files, join small commands to answer a question, and use an earlier command again.
-**Shell support:** Ready, except `!!` and `!number`: **Simulate**.
+**Shell support:** Ready. The game adds `!!`, `!number` and `!word`.
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|
 | 1. Write the labels | `echo text`, `>`, `>>` | Saving output. `>` replaces the file, `>>` adds to the end. | Write a label, then add a second line |
 | 2. Connect the machines | `command \| command` | The output of one command becomes the input of the next | From the last 5 orders, show only the ones for apples |
 | 3. Count the goods | `wc file`, `wc -l`, `wc -w` | Counting lines and words | Count the orders for apples |
-| 4. Do it again (**New**) | `history`, `history \| grep word`, `!!`, `!number` | The shell remembers your commands, and can run one again | Find the long command that starts the belt in the history, and run it again by its number |
+| 4. Do it again | `history`, `history \| grep word`, `!!`, `!number` | The shell remembers your commands, and can run one again | Find the long command that starts the stamp machine in the history, and run it again by its number |
 | 5. Put them in order | `sort`, `sort -r`, `sort -n` | Sorting by letter, in reverse, and by number. Without `-n`, 10 comes before 9. | Print the boxes from the heaviest to the lightest |
 | 6. Remove the doubles | `sort \| uniq`, `uniq -c` | `uniq` only joins lines that are next to each other, so sort first | Count how many there are of each fruit |
 | 7. Take one column | `cut -d , -f 2` | Taking one part of each line | Print only the names of the people who ordered plums |
-| 8. Catch the errors | `2> file`; **new:** `command < file` | Normal output and errors are separate. `<` gives a file to a command as its input. | Save the good reports in one file and the errors in another |
+| 8. Catch the errors | `2> file`, `command < file` | Normal output and errors are separate. `<` gives a file to a command as its input. | Save the good reports in one file and the errors in another |
 | 9. The festival train | Final task | | Find the most ordered fruit with joined commands, and save it in a file |
 
 The Moon festival is close and every machine stands still. Each stage starts one of them, and at the end the train is loaded and the lanterns are lit.
@@ -127,7 +127,7 @@ The locks of the castle are all wrong. On the map, the bridge comes down, the pi
 
 **Problem:** Some machines will not stop.
 **After this module the player can** see what is running, use the background, stop a program, and keep their own settings.
-**Shell support:** Built. The game has its own list of processes, which `ps`, `top`, `jobs`, `kill`, `pgrep`, `pkill` and `killall` read and change. Programs print while they run, `Ctrl+C` stops them, and `Ctrl+Z` pauses them. A user can stop only their own processes, except with `sudo`. Variables, `env`, `export` and `source` already work in the shell. `alias`: **Simulate**.
+**Shell support:** Built. The game has its own list of processes, which `ps`, `top`, `jobs`, `kill`, `pgrep`, `pkill` and `killall` read and change. Programs print while they run, `Ctrl+C` stops them, and `Ctrl+Z` pauses them. A user can stop only their own processes, except with `sudo`. A program can read a variable only after `export`, and a new shell reads `~/.bashrc` first.
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|
@@ -136,11 +136,11 @@ The locks of the castle are all wrong. On the map, the bridge comes down, the pi
 | 3. Stop it now | `Ctrl+C` | Stopping the program in front of you | Run three tests, find the one that never ends, and stop it |
 | 4. Work in the background | `command &`, `jobs`, `Ctrl+Z`, `fg`, `bg` | Running something while you keep working | Run two windmills in the background at the same time |
 | 5. Send a stop signal | `kill PID`, `kill -9 PID` | `kill` asks politely. `-9` forces the program to stop, so use it last. | Stop a steam whistle that ignores a polite request |
-| 6. What every program knows (**New**) | `echo $HOME`, `echo $PATH`, `env`, `NAME=value`, `export NAME=value` | Variables. A program gets the exported ones when it starts. `PATH` says where the shell looks for commands. | Set the variable that the lamp program reads, and start it |
-| 7. Settings that stay (**New**) | `alias name='command'`, `nano ~/.bashrc`, `source ~/.bashrc` | The shell reads `~/.bashrc` each time it starts, so settings there are not lost | Save a short name for a long command, and load it |
+| 6. What every program knows | `echo $HOME`, `echo $PATH`, `env`, `NAME=value`, `export NAME=value` | Variables. A program gets the exported ones when it starts. `PATH` says where the shell looks for commands. | Set the variable that the lamp program reads, and start it |
+| 7. Settings that stay | `alias name='command'`, `nano ~/.bashrc`, `source ~/.bashrc` | The shell reads `~/.bashrc` each time it starts, so settings there are not lost | Save a short name for a long command, and load it |
 | 8. The runaway wheel | Final task | | Stop the right one of two wheels without stopping the lights, then start the generator in the background |
 
-On the map, the control board wakes up, the meter falls to green, the bell stops ringing, the windmills turn, the boiler calms down, and at the end the big hall and the power lines light up.
+On the map, the control board wakes up, the meter falls to green, the bell stops ringing, the windmills turn, the boiler calms down, the signal lamp shines green, the cupboard with the settings opens, and at the end the big hall and the power lines light up.
 
 ---
 
@@ -154,12 +154,12 @@ On the map, the control board wakes up, the meter falls to green, the bell stops
 |---|---|---|---|
 | 1. Name and address | `hostname`, `ip addr` | Every computer on a network has a name and an address | Write this harbour's address on the sign |
 | 2. Can you hear me? | `ping`, `ping -c 3 name` | Checking whether another computer answers, and reading the packet loss | Find the harbour that does not answer |
-| 3. Fetch a message | `curl address`, `curl -o file address`; **new:** `wget address` | Getting something from a server, and saving it. `curl` prints it, `wget` saves it as a file. | Download tomorrow's weather report |
-| 4. Visit another harbour | `ssh user@name`, `exit`; **new:** `who` | Working on another computer. The prompt shows which computer you are on, and `who` shows who else is logged in. | Find a code word on the lighthouse computer, and write it into a file at home |
+| 3. Fetch a message | `curl address`, `curl -o file address`, `wget address` | Getting something from a server, and saving it. `curl` prints it, `wget` saves it as a file. | Download tomorrow's weather report |
+| 4. Visit another harbour | `ssh user@name`, `exit`, `who` | Working on another computer. The prompt shows which computer you are on, and `who` shows who else is logged in. | Find a code word on the lighthouse computer, and write it into a file at home |
 | 5. Send the cargo | `scp file user@name:path`, `scp user@name:file .` | Copying files between computers, in both directions | Send the ship list to the north harbour, and bring its cargo list back |
 | 6. Reconnect the harbours | Final task | | Find the silent harbour, read the help page, repair a file on the lighthouse and confirm that the harbour answers |
 
-On the map, the sign shows the address, the tower sends signals, the storm sign becomes a sun, the lighthouse shines, the ship is loaded, and at the end the harbour hall and the other islands light up. A boat then leaves for the Mines.
+On the map, the sign shows the address, the tower sends signals, the storm sign becomes a sun, the lighthouse shines, the ship is loaded, and at the end the harbour hall and the other islands light up.
 
 ---
 
@@ -169,7 +169,7 @@ On the map, the sign shows the address, the tower sends signals, the storm sign 
 **After this module the player can** see how much disk space and memory is left, find what fills the disk, and pack files into one small archive.
 **Shell support:** `gzip`, `gunzip` and `file` are ready. `df`, `du`, `free` and `tar`: **Simulate**. The disk of the mine has a fixed size, so `df` really shows more free space after the player packs or deletes something.
 
-The Mines are a small rocky island, away from the rest of the world. There is no road: a boat goes there from the Harbour. The place opens after the Harbour and is the last one, so Mira says goodbye here.
+The Mines are a small rocky island, away from the rest of the world. There is no road: a boat goes there from the Harbour. The place opens after the Harbour and is the last one, so Mira says goodbye here. The boat then waits at the Harbour.
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|

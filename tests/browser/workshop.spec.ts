@@ -10,7 +10,7 @@ const ids = workshop.stages.map((s) => s.id);
 test("the workshop opens, and its first two stages", async ({ page }) => {
   const check = watch(page);
   await startWith(page, villageDone);
-  await expect(page.getByText("0 of 7 stages complete")).toBeVisible();
+  await expect(page.getByText("0 of 8 stages complete")).toBeVisible();
   await page.getByRole("button", { name: "Enter", exact: true }).click();
   await playStages(page, workshop, workshop.stages.slice(0, 2));
   await expect(page.getByRole("button", { name: "Begin" })).toBeEnabled({ timeout: 15_000 });
@@ -19,11 +19,11 @@ test("the workshop opens, and its first two stages", async ({ page }) => {
   check();
 });
 
-test("the third and fourth stages of the workshop", async ({ page }) => {
+test("stages 3 to 5 of the workshop", async ({ page }) => {
   const check = watch(page);
   await startWith(page, [...villageDone, ...ids.slice(0, 2)]);
   await page.getByRole("button", { name: "Enter", exact: true }).click();
-  await playStages(page, workshop, workshop.stages.slice(2, 4));
+  await playStages(page, workshop, workshop.stages.slice(2, 5));
   await expect(page.getByRole("button", { name: "Begin" })).toBeEnabled({ timeout: 15_000 });
   await shot(page, "workshop-half");
   check();
@@ -31,17 +31,17 @@ test("the third and fourth stages of the workshop", async ({ page }) => {
 
 test("the last three stages of the workshop, until the clouds clear", async ({ page }) => {
   const check = watch(page);
-  await startWith(page, [...villageDone, ...ids.slice(0, 4)]);
-  await expect(page.getByText("4 of 7 stages complete")).toBeVisible();
+  await startWith(page, [...villageDone, ...ids.slice(0, 5)]);
+  await expect(page.getByText("5 of 8 stages complete")).toBeVisible();
   await page.getByRole("button", { name: "Enter", exact: true }).click();
-  await playStages(page, workshop, workshop.stages.slice(4));
+  await playStages(page, workshop, workshop.stages.slice(5));
   await expect(page.getByText("The lamps are lit, the saw is turning")).toBeVisible();
   await page.waitForTimeout(2200);
   await shot(page, "workshop-finished");
   await page.getByRole("button", { name: "To the world map" }).click();
   await expect(page.getByRole("heading", { name: "Library: Reading and Searching" })).toBeVisible();
   await expect(page.locator(".world-clouds")).toHaveCount(5);
-  await expect(page.getByText("0 of 7 stages complete")).toBeVisible(); // the library is open
+  await expect(page.getByText("0 of 8 stages complete")).toBeVisible(); // the library is open
   await page.waitForTimeout(900);
   await shot(page, "world-clearing");
   check();

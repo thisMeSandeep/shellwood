@@ -1,7 +1,8 @@
 import { flushSync } from "react-dom";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { type GameShell, HOME, type ShellResult } from "../shell/gameShell.ts";
-import type { Key } from "../shell/processes.ts";
+import type { FullScreen, Key } from "../shell/processes.ts";
+import { Editor, Pager } from "./FullScreen.tsx";
 
 interface Props {
   shell: GameShell;
@@ -12,7 +13,7 @@ interface Props {
 }
 
 /** Without a prompt, it is something that a background program said. */
-interface Entry { prompt?: string; command: string; stdout: string; stderr: string; notice?: string }
+interface Entry { prompt?: string; command: string; recalled?: string; stdout: string; stderr: string; failed?: boolean; notice?: string }
 
 /** On another computer, the prompt shows its name. */
 export function promptFor(cwd: string, plain?: boolean, host?: string): string {
@@ -46,8 +47,9 @@ export function Terminal({ shell, plainPrompt, network, finished, onResult }: Pr
   const [entries, setEntries] = useState<Entry[]>([]);
   const [line, setLine] = useState("");
   const [busy, setBusy] = useState(false);
-  const [front, setFront] = useState<"job" | "top" | null>(null); // the program that runs now, if it needs its own keys
+  const [front, setFront] = useState<"job" | FullScreen | null>(null); // the program that runs now, if it needs its own keys
   const [live, setLive] = useState<{ command: string; text: string } | null>(null); // what the running command has printed so far
+  const [open, setOpen] = useState<{ program: "less" | "nano"; name: string; text: string } | null>(null); // it fills the terminal
   const [cwd, setCwd] = useState(shell.getCwd());
   const [host, setHost] = useState<string>();
   const history = useRef<string[]>([]);
@@ -58,7 +60,8 @@ export function Terminal({ shell, plainPrompt, network, finished, onResult }: Pr
 
   useEffect(() => { output.current?.scrollTo(0, output.current.scrollHeight); }, [entries, busy, live]);
   useEffect(() => shell.listen((event) => {
-    if (event.type === "front") setFront(event.program);
+    if (event.type === "open") setOpen(event);
+    if (event.type === "front") { setFront(event.program); if (!event.program) setOpen(null); }
     if (event.type === "output") setLive((old) => old && { ...old, text: `${old.text}${event.text}`.split("\n").slice(-300).join("\n") });
     if (event.type === "screen") setLive((old) => old && { ...old, text: event.text });
     if (event.type === "background") setEntries((old) => [...old, { command: "", stdout: event.text, stderr: "" }]);
@@ -75,8 +78,9 @@ export function Terminal({ shell, plainPrompt, network, finished, onResult }: Pr
     setBusy(true);
     setLive({ command, text: "" });
     const result = await shell.run(command);
+    if (result.recalled) history.current[history.current.length - 1] = result.recalled;
     setLive(null);
-    setEntries((old) => [...old, { prompt, command, stdout: result.stdout, stderr: result.stderr, notice: result.notice }]);
+    setEntries((old) => [...old, { prompt, command, recalled: result.recalled, stdout: result.stdout, stderr: result.stderr, failed: result.exitCode !== 0, notice: result.notice }]);
     setCwd(result.cwd);
     setHost(result.host);
     setBusy(false);
@@ -120,6 +124,13 @@ export function Terminal({ shell, plainPrompt, network, finished, onResult }: Pr
 
   const keys: [Key, string][] = front === "top" ? [["q", "Leave (q)"]] : front === "job" ? [["Ctrl+C", "Stop (Ctrl+C)"], ["Ctrl+Z", "Pause (Ctrl+Z)"]] : [["Ctrl+C", "Stop (Ctrl+C)"]];
 
+  if (open) return (
+    <section className="terminal" aria-label="Terminal">
+      {open.program === "less" ? <Pager name={open.name} text={open.text} onLeave={() => shell.press("q")} />
+        : <Editor name={open.name} text={open.text} onSave={(text) => shell.save(text)} onLeave={() => shell.press("Ctrl+X")} />}
+    </section>
+  );
+
   return (
     <section className="terminal" aria-label="Terminal" onClick={() => { if (!getSelection()?.toString()) input.current?.focus(); }}>
       <div className="terminal-output" ref={output}>
@@ -127,8 +138,9 @@ export function Terminal({ shell, plainPrompt, network, finished, onResult }: Pr
           {entries.map((entry, i) => (
             <div key={i}>
               {entry.prompt && <div className="typed"><span className="prompt">{entry.prompt}</span> {entry.command}</div>}
+              {entry.recalled && <pre>{entry.recalled}</pre>}
               {entry.stdout && <pre className={tableClass(entry.command)}>{fitTable(entry.command, entry.stdout)}</pre>}
-              {entry.stderr && <pre className="error-text">{entry.stderr}</pre>}
+              {entry.stderr && <pre className={entry.failed || !entry.stderr.startsWith("--  http") ? "error-text" : undefined}>{entry.stderr}</pre>}
               {entry.notice && <pre className="wide-table">{entry.notice}</pre>}
             </div>
           ))}
@@ -140,7 +152,7 @@ export function Terminal({ shell, plainPrompt, network, finished, onResult }: Pr
         <form onSubmit={(event) => { event.preventDefault(); if (!busy) void run(); }}>
           {!busy && <label className="prompt" htmlFor="command">{prompt}</label>}
           <input id="command" ref={input} value={line} readOnly={busy} aria-label="Command" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
-            enterKeyHint="go" onKeyDown={keyDown} onChange={(event) => setLine(event.target.value)} />
+            enterKeyHint="go" onKeyDown={keyDown} onChange={(event) => setLine(event.target.value.replace(/[‘’]/g, "'").replace(/[“”]/g, "\""))} />
           {busy && keys.map(([key, label]) => <button key={key} type="button" className="button small" onPointerDown={(e) => e.preventDefault()} onClick={() => shell.press(key)}>{label}</button>)}
         </form>
       </div>

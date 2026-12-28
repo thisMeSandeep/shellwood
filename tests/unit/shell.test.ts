@@ -13,16 +13,17 @@ const allStages = places.flatMap((p) => p.stages);
 const files = allStages[0].files;
 const open = (start = "/home/player") => createGameShell(files, start);
 
-const shellFor = (stage: (typeof allStages)[number], start: string) => createGameShell(stage.files, start, stage.locks, stage.programs, stage.network);
+const shellFor = (stage: (typeof allStages)[number], start: string) => createGameShell(stage.files, start, stage);
 const isKey = (text?: string): text is Key => text === "q" || Boolean(text?.startsWith("Ctrl+"));
 /** Runs a command. Then it presses the key, or lets the time pass until the command ends. */
-async function play(shell: GameShell, command: string, key?: string): Promise<ShellResult> {
+async function play(shell: GameShell, command: string, next?: string | { edit: string }): Promise<ShellResult> {
   let inFront = false;
   const stop = shell.listen((event) => { if (event.type === "front") inFront = event.program !== null; });
   let done = false;
   const result = shell.run(command).finally(() => { done = true; });
   while (!done && !inFront) await new Promise((resolve) => setTimeout(resolve, 0));
-  if (isKey(key)) shell.press(key);
+  if (typeof next === "object") { await shell.save(next.edit); shell.press("Ctrl+X"); }
+  else if (isKey(next)) shell.press(next);
   for (let i = 0; !done && i < 20; i++) await vi.advanceTimersByTimeAsync(1000);
   stop();
   return result;
@@ -90,7 +91,7 @@ describe("permissions", () => {
   const c = "/home/player/c";
   const guarded = () => createGameShell(
     { [`${c}/mine.txt`]: "mine\n", [`${c}/hers.txt`]: "hers\n", [`${c}/shared.txt`]: "shared\n", [`${c}/room/x.txt`]: "x\n", [`${c}/show/y.txt`]: "y\n" }, c,
-    { [`${c}/hers.txt`]: "rosa:cooks rw-------", [`${c}/shared.txt`]: "rosa:helpers rw-rw-r--", [`${c}/room`]: "hugo:guards rwx------", [`${c}/show`]: "rosa:cooks r-xr-xr-x" },
+    { locks: { [`${c}/hers.txt`]: "rosa:cooks rw-------", [`${c}/shared.txt`]: "rosa:helpers rw-rw-r--", [`${c}/room`]: "hugo:guards rwx------", [`${c}/show`]: "rosa:cooks r-xr-xr-x" } },
   );
   it.each([
     ["cat hers.txt", "cat: hers.txt: Permission denied"], ["cat < hers.txt", "bash: hers.txt: Permission denied"], ["grep h hers.txt", "grep: hers.txt: Permission denied"],
@@ -143,10 +144,10 @@ describe("permissions", () => {
 describe("processes", () => {
   const p = "/home/player/p", loop = "#!/bin/bash\nwhile true; do echo go; sleep 1; done\n";
   const lab = () => createGameShell({ [`${p}/go.sh`]: loop, [`${p}/slow.sh`]: loop, [`${p}/hard.sh`]: loop, [`${p}/closed.sh`]: loop }, p,
-    Object.fromEntries(["go", "slow", "hard"].map((n) => [`${p}/${n}.sh`, "player:player rwxr-xr-x"])), {
+    { locks: Object.fromEntries(["go", "slow", "hard"].map((n) => [`${p}/${n}.sh`, "player:player rwxr-xr-x"])), programs: {
       running: [{ pid: 100, user: "root", name: "lights", cpu: 1, memory: 1 }, { pid: 200, user: "player", name: "toy", cpu: 60, memory: 2 }],
       machines: { [`${p}/go.sh`]: { says: ["go"] }, [`${p}/slow.sh`]: { says: ["one", "two"], once: true, lasts: 5, last: "end" }, [`${p}/hard.sh`]: { stubborn: true }, [`${p}/closed.sh`]: { says: ["no"] } },
-    });
+    } });
   it("splits a line only where a shell would", () => {
     expect(splitLine("a & b && c; d || e &")!.map((x) => x.text + x.end)).toEqual(["a&", "b&&", "c;", "d||", "e&"]);
     expect(splitLine("echo 'a & b' \"c;d\" \\& 2>&1 &> x # & y")!.map((x) => x.text + x.end)).toEqual(["echo 'a & b' \"c;d\" \\& 2>&1 &> x"]);
@@ -310,19 +311,110 @@ describe("network", () => {
   });
 });
 
+describe("earlier commands, short names and variables", () => {
+  const h = "/home/player", world = (files: Record<string, string> = {}, history?: string[]) => createGameShell({ [`${h}/a.txt`]: "one\ntwo\nthree\n", ...files }, h, { history });
+  const out = async (shell: GameShell, line: string) => (await shell.run(line)).stdout;
+  it("puts earlier commands in the place of !! and !5, but not in single quotes", async () => {
+    const shell = world({}, ["echo first", "wc -l a.txt"]);
+    expect(await shell.run("!1")).toMatchObject({ stdout: "first\n", recalled: "echo first", command: "!1" });
+    expect((await shell.run("!wc")).recalled).toBe("wc -l a.txt");
+    expect((await shell.run("!! | cat")).stdout).toBe("3 a.txt\n");
+    expect((await shell.run("!-4")).stdout).toBe("3 a.txt\n");
+    expect((await shell.run("echo '!!' wow! \\!!")).stdout).toBe("!! wow! !!\n");
+    expect((await shell.run("[ 1 != 2 ] && ls [!b]*")).stdout).toBe("a.txt\n");
+    expect(await shell.run("!77")).toMatchObject({ stderr: "bash: !77: event not found\n", exitCode: 1 });
+    expect((await out(shell, "history")).trim().split("\n").at(-2)).toContain("[ 1 != 2 ]"); // a wrong ! is not remembered
+    expect((await out(shell, "history 2")).match(/history/g)).toHaveLength(2);
+    expect((await shell.run("history -c")).exitCode).toBe(1);
+  });
+  it("knows aliases at the start of every command, and forgets them", async () => {
+    const shell = world({ [`${h}/.bashrc`]: "alias la='ls -a'\nexport TEAM=blue\nMINE=yes\n" });
+    expect(await out(shell, "la")).toContain(".bashrc");
+    await shell.run("alias ls='ls -r' say=echo");
+    expect(await out(shell, "say ls; true && ls|cat")).toBe("ls\na.txt\n");
+    expect(await out(shell, "echo '; la' \"| la\"")).toBe("; la | la\n");
+    await shell.run("unalias say");
+    expect((await shell.run("say hi")).exitCode).toBe(127);
+    expect(await out(shell, "env | grep -E 'TEAM|MINE|ALIAS|IFS'")).toBe("TEAM=blue\n");
+    expect(await out(shell, "echo $MINE $SHELL")).toBe("yes /bin/bash\n");
+  });
+  it("gives only exported variables to programs, and keeps the exit code", async () => {
+    const shell = world({ [`${h}/say.sh`]: "echo \"[$X]\"\n" });
+    await shell.run("X=\"it's here\"");
+    expect(await out(shell, "echo $X; bash say.sh")).toBe("it's here\n[]\n");
+    await shell.run("export X");
+    expect(await out(shell, "bash say.sh")).toBe("[it's here]\n");
+    await shell.run("unset X");
+    expect(await out(shell, "bash say.sh; echo \"$X\"")).toBe("[]\n\n");
+    await shell.run("Y=1");
+    await shell.run("false");
+    expect(await out(shell, "echo $?")).toBe("1\n");
+    expect((await shell.run("Z=2; false")).exitCode).toBe(1);
+    expect(await out(shell, "echo $Y$Z")).toBe("12\n");
+  });
+});
+
+describe("less and nano", () => {
+  const h = "/home/player";
+  const lab = () => createGameShell({ [`${h}/a.txt`]: "one\ntwo\n", [`${h}/hers.txt`]: "hers\n", [`${h}/open.txt`]: "open\n", [`${h}/d/b.txt`]: "b\n" }, h, { locks: { [`${h}/hers.txt`]: "rosa:cooks rw-------", [`${h}/open.txt`]: "rosa:cooks r--r--r--" } });
+  const opened = (shell: GameShell) => { const seen: string[] = []; shell.listen((e) => { if (e.type === "open") seen.push(`${e.program} ${e.name}: ${e.text}`); }); return seen; };
+  it("shows files and pipes until q", async () => {
+    const shell = lab(), seen = opened(shell);
+    expect(await play(shell, "less a.txt", "q")).toMatchObject({ stdout: "", key: "q", program: "less", exitCode: 0 });
+    await play(shell, "grep -h o a.txt | sort -r | less", "q");
+    await play(shell, "cd d && more b.txt", "q");
+    expect(seen).toEqual(["less a.txt: one\ntwo\n", "less : two\none\n", "less b.txt: b\n"]);
+    expect(shell.getCwd()).toBe(`${h}/d`);
+  });
+  it.each([["less no.txt", "no.txt: No such file or directory"], ["less d", "d is a directory"], ["less hers.txt", "hers.txt: Permission denied"], ["less", "Missing filename"], ["nano d", "\"d\" is a directory"], ["nano hers.txt", "Error reading hers.txt: Permission denied"], ["nano", "needs the name"], ["echo a | nano", "only command"]])("%s says what is wrong", async (command, problem) => {
+    const result = await lab().run(command);
+    expect(result.stderr).toContain(problem);
+    expect(result.exitCode).not.toBe(0);
+  });
+  it("passes text on when it is in the middle of a line", async () => {
+    expect((await lab().run("cat a.txt | less | wc -l")).stdout).toBe("2\n");
+    expect((await lab().run("less a.txt > copy.txt; cat copy.txt")).stdout).toBe("one\ntwo\n");
+  });
+  it("saves, makes new files, and respects permissions", async () => {
+    const shell = lab(), seen = opened(shell);
+    expect(await play(shell, "nano d/new.txt", { edit: "hello" })).toMatchObject({ key: "Ctrl+X", program: "nano", saved: true });
+    expect(await shell.readFile(`${h}/d/new.txt`)).toBe("hello\n");
+    expect((await play(shell, "nano never.txt", "Ctrl+X")).saved).toBe(false);
+    expect(await shell.exists(`${h}/never.txt`)).toBe(false);
+    const trying = shell.run("nano open.txt");
+    while (seen.length < 3) await new Promise((r) => setTimeout(r, 0));
+    expect(await shell.save("mine")).toBe("Error writing open.txt: Permission denied");
+    shell.press("q");
+    shell.press("Ctrl+X");
+    expect((await trying).saved).toBe(false);
+    await play(shell, "sudo nano open.txt", { edit: "root was here" });
+    expect(await shell.readFile(`${h}/open.txt`)).toBe("root was here\n");
+  });
+});
+
+describe("help", () => {
+  it("knows one line about every command that a stage teaches", async () => {
+    const shell = open(), words = new Set(allStages.flatMap((s) => s.command.split(", ").map((c) => c.split(" ")[0])).filter((w) => /^[a-z]{2,}$/.test(w) && !["final", "task", "exit"].includes(w)));
+    for (const word of words) expect((await shell.run(`whatis ${word}`)).stdout, word).toContain(`${word} (1)`);
+    expect((await shell.run("apropos copy")).stdout).toBe((await shell.run("man -k copy")).stdout);
+    expect((await shell.run("apropos copy")).stdout).toContain("cp (1)");
+    expect((await shell.run("whatis nothing")).exitCode).toBe(16);
+  });
+});
+
 describe("stages", () => {
   it.each(allStages)("$id: the solution completes the task, and not before the last command", async (stage) => {
     const shell = shellFor(stage, stage.task.startDirectory);
-    const commands = stage.task.solution.filter((c) => !isKey(c));
+    const commands = stage.task.solution.filter((c) => typeof c === "string" && !isKey(c));
     for (const [i, command] of stage.task.solution.entries()) {
-      if (isKey(command)) continue;
+      if (typeof command !== "string" || isKey(command)) continue;
       const passed = await allChecksPass(stage.task.checks, shell, await play(shell, command, stage.task.solution[i + 1]));
       expect(passed).toBe(command === commands.at(-1));
     }
   });
   it.each(allStages.filter((s) => s.practice))("$id: every practise step works", async (stage) => {
     const shell = shellFor(stage, stage.practice!.startDirectory);
-    for (const step of stage.practice!.steps) expect(practiceStepDone(step, await play(shell, step.command, step.key))).toBe(true);
+    for (const step of stage.practice!.steps) expect(practiceStepDone(step, await play(shell, step.command, step.edit === undefined ? step.key : { edit: step.edit }))).toBe(true);
   });
   it.each([...library.stages, ...factory.stages, ...castle.stages, ...power.stages, ...harbour.stages].filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
     const { command, output, directory } = stage.learn.example!;
@@ -366,6 +458,11 @@ describe("stages", () => {
     ["net-ssh", ["ssh lighthouse", "cd lamp", "cat *", "exit", "echo sunflower > word.txt"]], ["net-ssh", ["ssh player@lighthouse 'grep -o sunflower lamp/logbook.txt' > word.txt"]],
     ["net-scp", ["cd ..", "scp player@north-harbour:cargo.txt cargo", "scp cargo/ship-list.txt north-harbour:/home/player/arrivals/"]], ["net-scp", ["scp ship-list.txt player@north-harbour:", "ssh player@north-harbour", "mv ship-list.txt arrivals", "exit", "scp player@north-harbour:~/cargo.txt cargo.txt"]],
     ["net-connect", ["echo power on > east.txt", "scp east.txt player@lighthouse:cables/east-harbour.txt", "ping -c 2 east-harbour"]], ["net-connect", ["ssh player@lighthouse 'cp cables/north-harbour.txt cables/east-harbour.txt'", "ping east-harbour -c 3 | tail -n 5"]],
+    ["fs-nano", ["echo Hammers and saws > shelf.txt", "echo Please put everything back. >> shelf.txt"]], ["fs-nano", ["sed -i s/Hamsters/Hammers/ shelf.txt"]],
+    ["lib-less", ["grep Edda stand/house-book.txt | less", "q", "cd corners", "cd clock"]], ["fac-history", ["!grep -v"]], ["fac-history", ["grep -v broken stamps/switches.txt | head -n 3 > stamps/start.txt"]],
+    ["pow-env", ["COLOR=green ./signal.sh"]], ["pow-env", ["COLOR=green", "export COLOR", "cat signal.sh", "./signal.sh"]], ["pow-env", ["export COLOR=green; bash signal.sh"]],
+    ["pow-alias", ["echo \"alias busy='ps aux --sort=-%cpu'\" >> ~/.bashrc", "source ~/.bashrc", "busy"]], ["pow-alias", ["cd", "echo 'alias busy=\"ps aux --sort=-%cpu\"' >> .bashrc", ". .bashrc", "busy | head -n 3"]],
+    ["net-curl", ["wget weather-station/tomorrow.txt", "mv tomorrow.txt report.txt"]], ["net-curl", ["wget -q -O report.txt http://weather-station/tomorrow.txt"]],
     ["nav-letter", ["cd ..", "cd hall", "ls", "cd archive", "ls", "ls -a"]],
   ])("%s accepts another correct solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
@@ -395,6 +492,9 @@ describe("stages", () => {
     ["net-curl", ["curl -o report.txt weather-station/today.txt", "curl -o report.txt weather-station", "curl weather-station/tomorrow.txt"]], ["net-ssh", ["ssh player@lighthouse", "cat lamp/logbook.txt", "echo sunflower > word.txt", "exit"]],
     ["net-scp", ["scp ship-list.txt player@north-harbour", "scp ship-list.txt player@north-harbour:", "scp player@north-harbour:cargo.txt ."]],
     ["net-connect", ["ping -c 1 north-harbour", "ping -c 1 east-harbour", "ssh player@lighthouse", "echo power on > cables/east-harbour.txt", "ping -c 1 west-harbour"]],
+    ["fs-nano", ["echo Hammers and saws > shelf.txt"]], ["lib-less", ["less stand/house-book.txt", "q", "cd corners/stairs"]], ["fac-history", ["history", "!!", "!12", "!99"]],
+    ["pow-env", ["./signal.sh", "COLOR=green", "./signal.sh", "cat signal.sh", "echo $COLOR", "export COLOR=blue", "./signal.sh"]],
+    ["pow-alias", ["alias busy='ps aux --sort=-%cpu'", "busy", "echo \"alias busy='ps aux'\" >> ~/.bashrc", "cat ~/.bashrc"]], ["net-curl", ["wget weather-station/tomorrow.txt", "wget -O report.txt weather-station/nothing.txt"]],
     ["pow-wheel", ["./generator.sh &", "kill 512", "pkill -9 wheel"]], ["pow-wheel", ["kill -9 512", "./generator.sh", "Ctrl+C"]],
   ])("%s refuses the wrong solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;

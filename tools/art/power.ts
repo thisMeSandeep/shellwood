@@ -225,6 +225,38 @@ function transformer(): Canvas {
   return c;
 }
 
+/** A tall signal lamp. step 0: dark. 1 and 2: it shines green. */
+function signalLamp(step: number): Canvas {
+  const c = new Canvas(80, 118), cx = 40, base = 112;
+  c.box(cx - 13, base - 10, 27, 10, (x, y) => stoneWall(x, y), INK); c.box(cx - 4, base - 62, 9, 53, (x) => steel[x < cx - 1 ? 4 : x < cx + 2 ? 2 : 1], INK);
+  for (let y = base - 52; y < base - 14; y += 9) { c.rect(cx + 5, y, 5, 2, steel[1]); c.rect(cx - 9, y, 5, 2, steel[1]); }
+  c.ellipse(cx, base - 80, 20, 20, INK); c.ellipse(cx, base - 80, 19, 19, (x) => copper[x < cx - 6 ? 3 : x < cx + 8 ? 2 : 1]); c.ellipse(cx, base - 80, 15, 15, INK);
+  c.ellipse(cx, base - 80, 14, 14, (x, y) => (step ? (x + y < cx + base - 88 ? "#d9ffc4" : "#7ed957") : DARK[x + y < cx + base - 88 ? 2 : 1]));
+  if (step === 2) c.ellipse(cx, base - 80, 8, 8, "#eaffdc");
+  c.polygon([[cx - 19, base - 96], [cx, base - 108], [cx + 20, base - 96]], (x) => orangeRoof[x < cx ? 3 : 2]); c.rect(cx - 21, base - 97, 43, 3, INK);
+  c.outline(INK);
+  return c;
+}
+
+/** The cupboard with the settings. Open, it shows switches that stay as they are. */
+function settingsBox(open: boolean, step: number): Canvas {
+  const c = new Canvas(82, 84), cx = 41, base = 78;
+  for (const x of [cx - 18, cx + 12]) c.box(x, base - 8, 7, 8, steel[1], INK);
+  c.box(cx - 24, base - 66, 49, 60, (x, y) => (x < cx - 20 || y < base - 63 ? tealRoof[4] : tealRoof[3]), INK);
+  if (open) {
+    c.box(cx - 19, base - 60, 39, 48, DARK[0], INK);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const x = cx - 13 + i * 12, y = base - 53 + j * 14; bulb(c, x + 1, y, [GREEN, YELLOW, "#8fd0d6"][(i + j + step) % 3], 2); c.rect(x - 1, y + 5, 5, 6, steel[3]); c.rect(x, y + 5, 3, 3, RED); }
+    c.polygon([[cx + 24, base - 66], [cx + 37, base - 61], [cx + 37, base - 4], [cx + 24, base - 7]], INK); c.polygon([[cx + 25, base - 65], [cx + 36, base - 60], [cx + 36, base - 5], [cx + 25, base - 8]], tealRoof[2]);
+    c.rect(cx + 28, base - 48, 6, 14, "#fbf3df"); for (let i = 0; i < 3; i++) c.rect(cx + 29, base - 45 + i * 4, 4, 1, "#8a7a68");
+  } else {
+    c.box(cx - 19, base - 60, 39, 48, tealRoof[2], INK); c.ellipse(cx + 13, base - 36, 3, 3, INK); c.ellipse(cx + 13, base - 36, 2, 2, YELLOW);
+    c.box(cx - 13, base - 54, 21, 12, "#fbf3df", INK); for (const y of [base - 50, base - 47]) c.rect(cx - 10, y, 15, 1, "#8a7a68");
+    for (let i = 0; i < 4; i++) c.rect(cx - 12, base - 26 + i * 3, 18, 1, tealRoof[0]);
+  }
+  c.outline(INK);
+  return c;
+}
+
 function hay(): Canvas {
   const c = new Canvas(44, 38);
   c.ellipse(22, 20, 18, 14, (x, y) => gold[Math.max(1, Math.min(5, Math.floor((38 - x - y) / 9 + 3 + (hash(x, y >> 1, 3) - 0.5) * 1.6)))]);
@@ -283,5 +315,7 @@ export const powerImages = (): Record<string, Canvas> => ({
   windmill: grounded(windmill(0, false), 42, 7), ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((n) => [`windmill-${n + 1}`, grounded(windmill(n / 6, true), 42, 7)])),
   ...Object.fromEntries([1, 2, 3].map((n) => [`boiler-loud-${n}`, grounded(boiler(true, n), 56, 6)])), "boiler-calm-1": grounded(boiler(false, 0), 56, 6), "boiler-calm-2": grounded(boiler(false, 1), 56, 6),
   "power-hall-1": grounded(powerHall("few", 1), 160, 9), "power-hall-2": grounded(powerHall("other", 2), 160, 9), ...Object.fromEntries([0, 1, 2].map((n) => [`power-hall-lit-${n + 1}`, grounded(powerHall("all", n), 160, 9)])),
+  "signal-lamp": grounded(signalLamp(0), 18, 4), "signal-lamp-1": grounded(signalLamp(1), 18, 4), "signal-lamp-2": grounded(signalLamp(2), 18, 4),
+  "settings-box": grounded(settingsBox(false, 0), 28, 5), "settings-box-open-1": grounded(settingsBox(true, 0), 28, 5), "settings-box-open-2": grounded(settingsBox(true, 1), 28, 5),
   "power-line": powerLine(false), "power-line-lit": powerLine(true), transformer: transformer(), hay: hay(),
 });

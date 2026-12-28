@@ -32,7 +32,7 @@ for (const [from, to] of [[0, 2], [2, 4]]) test(`stages ${from + 1} and ${to} of
 
 test("the last two stages of the harbour, and the end of the game", async ({ page }) => {
   const check = watch(page);
-  await startWith(page, [...before, ...ids.slice(0, 4)], 8350, 400);
+  await startWith(page, [...before, ...ids.slice(0, 4)], 9250, 400);
   await page.getByRole("button", { name: "Enter", exact: true }).click();
   await playStages(page, harbour, harbour.stages.slice(4));
   await expect(page.getByText("Ships are calling from the north")).toBeVisible();
@@ -48,7 +48,7 @@ test("the last two stages of the harbour, and the end of the game", async ({ pag
   await expect(page.getByText("every road is open")).toBeVisible();
   await shot(page, "farewell-first");
   for (let n = 0; n < 3; n++) await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByText("Master Explorer, level 37: 45 stages and 49 of 135 stars")).toBeVisible();
+  await expect(page.getByText("Master Explorer, level 41: 50 stages and 54 of 150 stars")).toBeVisible();
   await shot(page, "farewell-last");
   await page.getByRole("button", { name: "Goodbye, Mira" }).click();
   await expect(page.getByRole("heading", { name: "Harbour: Networking" })).toBeVisible();

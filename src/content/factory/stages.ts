@@ -179,6 +179,64 @@ export const factoryStages: Stage[] = [
     ],
   },
   {
+    id: "fac-history",
+    title: "Do it again",
+    command: "history",
+    kind: "normal",
+    mapPosition: stagePositions["fac-history"],
+    storyLine: "The stamp machine ran all night. Greta started it with one long command, and now Greta is asleep. Nobody else remembers the command, {name}, but the computer does.",
+    files: { ...files, [`${root}/stamps/switches.txt`]: text("switch 4: ready", "switch 7: broken", "switch 1: ready", "switch 9: ready", "switch 2: broken", "switch 3: ready", "switch 8: ready") },
+    history: [
+      "cd factory", "ls", "ls boxes", "cat office/workers.txt", "wc -l office/workers.txt", "ls stamps", "cat stamps/switches.txt", "grep broken stamps/switches.txt",
+      "grep broken stamps/switches.txt | wc -l", "man head", "grep -v broken stamps/switches.txt", "grep -v broken stamps/switches.txt | wc -l", "grep -v broken stamps/switches.txt | head -n 3 > stamps/start.txt",
+      "cat stamps/start.txt", "ls reports", "cat reports/cutter.txt", "tail -n 3 office/orders.txt", "wc -l office/orders.txt", "echo Good night, machines",
+    ],
+    learn: {
+      lines: [
+        "The shell remembers what was typed. `history` prints all these commands, and each one has a number.",
+        "The list can be long, so send it through a pipe: `history | grep wc` shows only the commands with `wc`.",
+        "`!` and a number runs a command again. `!5` runs number 5. The shell first shows you the whole command.",
+        "`!!` runs the last command again. The Up arrow also brings it back, and then you can change it first.",
+        "With `!` the command runs at once, so look at the list before you use it.",
+      ],
+      example: { command: "history | grep reports", output: "   15  ls reports\n   16  cat reports/cutter.txt\n   20  history | grep reports", directory: root },
+    },
+    practice: {
+      startDirectory: root,
+      steps: [
+        { instruction: "Look at all the commands: `history`.", command: "history" },
+        { instruction: "Show only those that count something: `history | grep wc`.", command: "history | grep wc" },
+        { instruction: "Run number 5 again: `!5`.", command: "!5" },
+        { instruction: "And once more, without a number: `!!`.", command: "!!" },
+      ],
+    },
+    task: {
+      startDirectory: root,
+      description: "Greta's command saved its result in `stamps/start.txt`, but the file is gone now. Find the command in the history, and run it again by its number.",
+      discovery: "Switches 4, 1 and 9! The stamp machine wakes up. Sleep well, Greta.",
+      hints: ["Send the history to `grep`, and look for the name of the file. Which of the commands writes into it?", "Type `history | grep start.txt`, and then `!13`."],
+      checks: [{ type: "file", path: `${root}/stamps/start.txt`, exactly: "switch 4: ready\nswitch 1: ready\nswitch 9: ready" }],
+      solution: ["history | grep start.txt", "!13"],
+    },
+    quiz: [
+      {
+        id: "q1", question: "What does `history` print?",
+        options: ["The commands that were typed before", "The oldest files", "The names of old users"], correctIndex: 0,
+        explanation: "Each command has a number, so you can use it again.",
+      },
+      {
+        id: "q2", question: "What does `!!` do?",
+        options: ["It runs the last command again", "It runs a command two times", "It deletes the history"], correctIndex: 0,
+        explanation: "It is the quickest way to repeat a command.",
+      },
+      {
+        id: "q3", question: "Last week you typed a long command with `sort`. How do you find it?",
+        options: ["`history | grep sort`", "`sort history`", "`!sort | history`"], correctIndex: 0,
+        explanation: "`history` prints the commands, and `grep` keeps only the lines with `sort`.",
+      },
+    ],
+  },
+  {
     id: "fac-sort",
     title: "Put them in order",
     command: "sort",
@@ -331,7 +389,7 @@ export const factoryStages: Stage[] = [
   {
     id: "fac-errors",
     title: "Catch the errors",
-    command: "2>",
+    command: "2>, <",
     kind: "normal",
     mapPosition: stagePositions["fac-errors"],
     storyLine: "One of these machines makes a terrible noise. Let's find out which one, and write down what is wrong.",
@@ -342,6 +400,7 @@ export const factoryStages: Stage[] = [
         "`>` catches only the normal text. An error still appears on the screen.",
         "`2>` catches only the errors: `cat cutter.txt oven.txt 2> errors.txt`. The errors are output number 2.",
         "You can use both together: `command > good.txt 2> errors.txt`.",
+        "A third arrow points the other way. `sort < names.txt` gives the file to `sort` as its input.",
       ],
       example: { command: "cat cutter.txt oven.txt 2> errors.txt", output: "cutter: ready", directory: `${root}/reports` },
     },
@@ -351,6 +410,7 @@ export const factoryStages: Stage[] = [
         { instruction: "There is no report from the oven. See what happens: `cat cutter.txt oven.txt`.", command: "cat cutter.txt oven.txt", fails: true },
         { instruction: "Now catch the error: `cat cutter.txt oven.txt 2> errors.txt`.", command: "cat cutter.txt oven.txt 2> errors.txt", fails: true },
         { instruction: "The error is in the file. Look: `cat errors.txt`.", command: "cat errors.txt" },
+        { instruction: "Now the third arrow: `wc -l < errors.txt`. `wc` gets only the text, so it prints the number without a name.", command: "wc -l < errors.txt" },
       ],
     },
     task: {
@@ -376,9 +436,9 @@ export const factoryStages: Stage[] = [
         explanation: "Output number 2 is the one for errors.",
       },
       {
-        id: "q3", question: "Why is it useful to keep errors in their own file?",
-        options: ["You can see at once what went wrong", "The command runs faster", "The errors disappear"], correctIndex: 0,
-        explanation: "The good results stay clean, and the problems are easy to find.",
+        id: "q3", question: "What does `sort < names.txt` do?",
+        options: ["It sorts the lines that come from `names.txt`", "It writes the sorted lines into `names.txt`", "It compares two files"], correctIndex: 0,
+        explanation: "The arrow points to the command, so the file is the input.",
       },
     ],
   },
@@ -402,6 +462,7 @@ export const factoryStages: Stage[] = [
       recap: [
         { command: "> and >>", meaning: "save to a file, or add to its end" },
         { command: "|", meaning: "send the output to the next command" },
+        { command: "history", meaning: "show earlier commands, ! to run one again" },
         { command: "wc", meaning: "count, -l for lines" },
         { command: "sort", meaning: "put lines in order, -n for numbers, -r for reverse" },
         { command: "uniq", meaning: "join equal lines, -c to count them" },

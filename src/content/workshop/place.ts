@@ -14,6 +14,7 @@ export const workshop: Place = {
     "/home/player": { label: "~", at: { x: 118, y: 446 } },
     "/home/player/workshop": { label: "workshop", at: stagePositions["fs-mkdir"] },
     "/home/player/workshop/shelves": { label: "shelves", at: stagePositions["fs-touch"] },
+    "/home/player/workshop/signs": { label: "signs", at: stagePositions["fs-nano"] },
     "/home/player/workshop/paint": { label: "paint", at: stagePositions["fs-cp"] },
     "/home/player/workshop/tools": { label: "tools", at: stagePositions["fs-mv"] },
     "/home/player/workshop/floor": { label: "floor", at: stagePositions["fs-rm"] },

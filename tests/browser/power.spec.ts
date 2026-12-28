@@ -16,10 +16,10 @@ async function practise(page: Page, index: number) {
 }
 
 // Three parts that run at the same time
-for (const [from, to] of [[0, 2], [2, 4]]) test(`stages ${from + 1} and ${to} of the power station`, async ({ page }) => {
+for (const [from, to] of [[0, 2], [2, 4], [4, 6]]) test(`stages ${from + 1} and ${to} of the power station`, async ({ page }) => {
   const check = watch(page);
   await startWith(page, [...before, ...ids.slice(0, from)]);
-  await expect(page.getByText(`${from} of 6 stages complete`)).toBeVisible();
+  await expect(page.getByText(`${from} of 8 stages complete`)).toBeVisible();
   await page.getByRole("button", { name: "Enter", exact: true }).click();
   await playStages(page, power, power.stages.slice(from, to));
   await expect(page.getByRole("button", { name: "Begin" })).toBeEnabled({ timeout: 15_000 });
@@ -32,9 +32,9 @@ for (const [from, to] of [[0, 2], [2, 4]]) test(`stages ${from + 1} and ${to} of
 
 test("the last two stages of the power station, until the lights are steady", async ({ page }) => {
   const check = watch(page);
-  await startWith(page, [...before, ...ids.slice(0, 4)], 0, 400);
+  await startWith(page, [...before, ...ids.slice(0, 6)], 0, 400);
   await page.getByRole("button", { name: "Enter", exact: true }).click();
-  await playStages(page, power, power.stages.slice(4));
+  await playStages(page, power, power.stages.slice(6));
   await expect(page.getByText("Every lamp on the island is steady again")).toBeVisible();
   await page.waitForTimeout(2200);
   await shot(page, "power-finished");

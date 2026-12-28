@@ -163,6 +163,27 @@ function lostBox(open: boolean): Canvas {
 const uprightBook = (c: Canvas, x: number, bottom: number, w: number, h: number, color: string) => { c.box(x, bottom - h, w, h, color, INK); c.rect(x + 1, bottom - h + 3, w - 2, 1, window[2]); };
 const lyingBook = (c: Canvas, x: number, y: number, w: number, color: string) => { c.box(x, y, w, 6, color, INK); c.rect(x + 2, y + 2, w - 3, 2, "#f1e6cb"); };
 
+/** The big house book on its table, closed or open. */
+function houseBook(open: boolean): Canvas {
+  const c = new Canvas(84, 74), cx = 42, base = 68;
+  for (const x of [cx - 22, cx + 17]) c.box(x, base - 24, 6, 24, wood[2], INK);
+  c.box(cx - 28, base - 14, 57, 5, wood[3], INK); c.box(cx - 32, base - 30, 65, 8, wood[4], INK); c.rect(cx - 31, base - 29, 63, 2, wood[5]);
+  if (open) {
+    for (const s of [-1, 1]) {
+      c.polygon([[cx, base - 36], [cx + s * 29, base - 41], [cx + s * 29, base - 30], [cx, base - 28]], covers[0]);
+      c.polygon([[cx, base - 55], [cx + s * 12, base - 60], [cx + s * 27, base - 57], [cx + s * 27, base - 34], [cx + s * 12, base - 37], [cx, base - 32]], INK);
+      c.polygon([[cx, base - 54], [cx + s * 12, base - 59], [cx + s * 26, base - 56], [cx + s * 26, base - 35], [cx + s * 12, base - 38], [cx, base - 33]], s < 0 ? "#fffaf0" : "#f1e6cb");
+      for (let i = 0; i < 4; i++) c.line(cx + s * 5, base - 52 + i * 5, cx + s * 22, base - 53 + i * 5, "#9a8a78");
+    }
+    c.line(cx, base - 54, cx, base - 33, INK); c.rect(cx + 15, base - 36, 4, 12, "#d9404c");
+  } else {
+    c.box(cx - 24, base - 46, 49, 17, INK, INK); c.rect(cx - 21, base - 42, 45, 9, (_, y) => (y % 2 ? "#f1e6cb" : "#d8d0bd")); c.rect(cx - 23, base - 46, 47, 4, covers[0]); c.rect(cx - 23, base - 33, 47, 3, covers[0]); c.rect(cx - 23, base - 45, 3, 14, "#7a2a2a");
+    c.box(cx - 5, base - 48, 11, 5, window[1], INK); c.rect(cx + 9, base - 32, 4, 8, "#d9404c");
+  }
+  c.outline(INK);
+  return c;
+}
+
 function bookCart(tidy: boolean): Canvas {
   const c = new Canvas(82, 62);
   if (tidy) for (let i = 0; i < 9; i++) uprightBook(c, 12 + i * 6, 34, 7, 15 + Math.floor(hash(i, 2) * 6), covers[i % 6]);
@@ -303,6 +324,8 @@ export const libraryImages = (): Record<string, Canvas> => ({
   fountain: fountain(0), "fountain-1": fountain(1), "fountain-2": fountain(2), "fountain-3": fountain(3),
   "lost-box": grounded(lostBox(false), 28, 4),
   "lost-box-open": grounded(lostBox(true), 28, 4),
+  "house-book": grounded(houseBook(false), 30, 5),
+  "house-book-open": grounded(houseBook(true), 30, 5),
   "book-cart": grounded(bookCart(false), 38, 5),
   "book-cart-tidy": grounded(bookCart(true), 38, 5),
   "book-pile": bookPile(),

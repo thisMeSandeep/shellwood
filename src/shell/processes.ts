@@ -1,5 +1,6 @@
 // Pretend programs that keep running, with job control. The shell library runs every command to its end, so it has none of this.
 import { type InMemoryFs, defineCommand } from "just-bash/browser";
+import { lastPipe } from "./lines.ts";
 import type { Guard } from "./permissions.ts";
 
 /** A program that is already running when a stage starts. */
@@ -31,14 +32,17 @@ export interface Programs {
   machines?: Record<string, Machine>; // absolute path of a script -> what it does
 }
 
-export type Key = "Ctrl+C" | "Ctrl+Z" | "q";
+export type Key = "Ctrl+C" | "Ctrl+Z" | "Ctrl+X" | "q";
+/** Programs that fill the terminal. less shows a text, and nano changes one. */
+export type FullScreen = "top" | "less" | "nano";
 
 /** Things that happen while no command has finished. */
 export type ShellEvent =
   | { type: "output"; text: string } // from the program in front
   | { type: "background"; text: string } // from a program in the background
   | { type: "screen"; text: string } // the whole picture of top, drawn again
-  | { type: "front"; program: "job" | "top" | null };
+  | { type: "open"; program: "less" | "nano"; name: string; text: string } // comes just before "front"
+  | { type: "front"; program: "job" | FullScreen | null };
 
 export interface Part { text: string; end: "" | ";" | "&" | "&&" | "||" }
 
@@ -51,7 +55,7 @@ interface Process extends Program {
 }
 
 interface Job { number: number; process: Process; text: string; background: boolean; timer: ReturnType<typeof setInterval>; speak?: () => void; stopped?: () => string; exitCode?: number }
-interface Front { stdout: string; exitCode: number; key?: Key; program: string }
+interface Front { stdout: string; exitCode: number; key?: Key; program: string; saved?: boolean }
 interface Start { machine: Machine; name: string; command: string; text: string; user: string; write: ((text: string) => void) | null }
 
 const SHELL_PID = 640;
@@ -59,6 +63,8 @@ const SIGNALS: Record<string, string> = { "1": "HUP", "2": "INT", "9": "KILL", "
 const ok = (stdout = "") => ({ stdout, stderr: "", exitCode: 0 });
 const fail = (stderr: string, exitCode = 1) => ({ stdout: "", stderr: `${stderr}\n`, exitCode });
 const two = (n: number) => String(Math.floor(n)).padStart(2, "0");
+/** Such as 2026-01-31. */
+export const today = (date = new Date()) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 const clock = (date = new Date()) => `${two(date.getHours())}:${two(date.getMinutes())}`;
 
 /** Splits a line at ; & && and ||. Returns null for anything that only the library should read, such as loops. */
@@ -94,7 +100,7 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
   ];
   let jobs: Job[] = []; // the newest is last
   let lastPid = SHELL_PID, lastBackground = "";
-  let front: { job: Job | null; output: string; resolve: (result: Front) => void; timer?: ReturnType<typeof setInterval> } | null = null;
+  let front: { job: Job | null; screen?: FullScreen; file?: { path: string; name: string; user: string; saved: boolean }; output: string; resolve: (result: Front) => void; timer?: ReturnType<typeof setInterval> } | null = null;
   let notices = "";
   const listeners = new Set<(event: ShellEvent) => void>();
   const tell = (event: ShellEvent) => { for (const listener of listeners) listener(event); };
@@ -109,7 +115,7 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
     front = null;
     clearInterval(old.timer);
     tell({ type: "front", program: null });
-    old.resolve({ ...result, stdout: old.output + extra, program: old.job?.process.name ?? "top" });
+    old.resolve({ ...result, stdout: old.output + extra, program: old.job?.process.name ?? old.screen!, saved: old.file?.saved });
   };
   const end = (process: Process, status: "Done" | "Terminated" | "Killed" | "Interrupt") => {
     const job = jobs.find((j) => j.process === process);
@@ -224,10 +230,59 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
   const watch = (): Promise<Front> => new Promise((resolve) => {
     let beat = 0;
     const draw = () => { front!.output = top(beat++); tell({ type: "screen", text: front!.output }); };
-    front = { job: null, output: "", resolve, timer: setInterval(draw, 2000) };
+    front = { job: null, screen: "top", output: "", resolve, timer: setInterval(draw, 2000) };
     tell({ type: "front", program: "top" });
     draw();
   });
+
+  /** less and nano keep the terminal until the player leaves them. */
+  const show = (program: "less" | "nano", name: string, text: string, file?: { path: string; user: string }): Promise<Front> => new Promise((resolve) => {
+    front = { job: null, screen: program, file: file && { ...file, name, saved: false }, output: "", resolve };
+    tell({ type: "open", program, name, text });
+    tell({ type: "front", program });
+  });
+
+  /** Opens "less FILE" or "COMMAND | less". Returns null if it is in the middle of something else. */
+  async function openPager(text: string, cwd: string, library: (text: string) => Promise<Result>): Promise<Result | null> {
+    const pipe = lastPipe(text), words = (pipe?.[1] ?? text).match(/^(sudo\s+)?(?:less|more)(?:\s+(.*))?$/);
+    if (!words || /[<>]|--help/.test(text)) return null;
+    const [, sudo = "", rest = ""] = words;
+    const file = rest.split(/\s+/).filter((w) => w && !/^[-+]/.test(w)).join(" ");
+    if (!pipe && !file) return fail("Missing filename (\"less --help\" for help)");
+    if (!pipe && (await raw.exists(raw.resolvePath(cwd, file))) && (await raw.stat(raw.resolvePath(cwd, file))).isDirectory) return fail(`${file} is a directory`);
+    const read = await library(pipe && !file ? pipe[0] : `${sudo}cat ${file}`);
+    if (read.exitCode === 130) return read;
+    if (!read.stdout && read.stderr) return { ...read, stderr: pipe && !file ? read.stderr : read.stderr.replace(/^cat: /gm, "") };
+    return { ...(await show("less", file, read.stdout)), stderr: "" };
+  }
+
+  async function openEditor(text: string, cwd: string): Promise<Result | null> {
+    const words = text.match(/^(sudo\s+)?nano(?:\s+(.*))?$/);
+    if (!words || /[|<>]|--help/.test(text)) return null;
+    const [, sudo, rest = ""] = words;
+    const name = rest.split(/\s+/).filter((w) => w && !w.startsWith("-"))[0]?.replace(/^(["'])(.*)\1$/, "$2");
+    if (!name) return fail("In this game, nano needs the name of a file, as in: nano notes.txt");
+    const path = raw.resolvePath(cwd, name.replace(/^~(?=\/)/, "/home/player")), user = sudo ? "root" : "player";
+    if (!(await raw.exists(path))) return { ...(await show("nano", name, "", { path, user })), stderr: "" };
+    if ((await raw.stat(path)).isDirectory) return fail(`"${name}" is a directory`);
+    try {
+      return { ...(await show("nano", name, await guard.as(user, () => guard.fs.readFile(path)), { path, user })), stderr: "" };
+    } catch { return fail(`Error reading ${name}: Permission denied`); }
+  }
+
+  /** Writes the text of nano into its file. */
+  const save = async (text: string): Promise<string> => {
+    const file = front?.file;
+    if (!file) return "";
+    const folder = file.path.slice(0, file.path.lastIndexOf("/")) || "/", whole = text && !text.endsWith("\n") ? `${text}\n` : text;
+    if (!(await raw.exists(folder))) return `Error writing ${file.name}: No such file or directory`;
+    try {
+      await guard.as(file.user, () => guard.fs.writeFile(file.path, whole));
+    } catch { return `Error writing ${file.name}: Permission denied`; }
+    file.saved = true;
+    const lines = whole.split("\n").length - 1;
+    return `Wrote ${lines} line${lines === 1 ? "" : "s"}`;
+  };
 
   // ---- Signals
   const send = (process: Process, signal: string) => {
@@ -346,7 +401,7 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
     return { machine, name, command, text, user, write };
   }
 
-  type Result = { stdout: string; stderr: string; exitCode: number; key?: Key; program?: string };
+  type Result = { stdout: string; stderr: string; exitCode: number; key?: Key; program?: string; saved?: boolean };
 
   /** Runs one part of a line, if it needs job control. Returns null if the library should run it. */
   async function run({ text, end: ending }: Part, cwd: string, library: (text: string) => Promise<Result>): Promise<Result | null> {
@@ -361,6 +416,8 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
       return ok(`${line(job, "").slice(0, 4)} ${job.text} &\n`);
     }
     if (text === "top") return { ...(await watch()), stderr: "" };
+    const screen = background ? null : (await openEditor(text, cwd)) ?? (await openPager(text, cwd, library));
+    if (screen) return screen;
     const program = await readStart(text, cwd);
     if (program && "problem" in program) return { stdout: "", stderr: program.problem, exitCode: 1 };
     if (program) {
@@ -383,13 +440,14 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
       command("fg", () => fail("bash: fg: no job control")), command("bg", () => fail("bash: bg: no job control")),
     ],
     run,
+    save,
     /** $! is the PID of the newest background job, and $$ is the shell itself. */
     fillIn: (text: string) => text.replace(/'[^']*'|\$[!$]/g, (found) => (found === "$!" ? lastBackground : found === "$$" ? String(SHELL_PID) : found)),
     /** Returns false if no program is in front. */
     press(key: Key): boolean {
       if (!front) return false;
-      const { job } = front;
-      if (!job) { if (key !== "Ctrl+Z") release({ exitCode: 0, key }); }
+      const { job, screen } = front;
+      if (!job) { if (screen === "top" ? /q|C/.test(key) : key === (screen === "nano" ? "Ctrl+X" : "q")) release({ exitCode: 0, key }); }
       else if (key === "Ctrl+C") end(job.process, "Interrupt");
       else if (key === "Ctrl+Z") { pause(job); release({ exitCode: 148, key }, `^Z\n${line(job, "Stopped")}`); }
       return true;
