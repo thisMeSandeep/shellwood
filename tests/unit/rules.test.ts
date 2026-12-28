@@ -5,6 +5,7 @@ import { places } from "../../src/content/openPlaces.ts";
 import { countStars, earnedRewards, levelFor, titleFor, unpaidRewards } from "../../src/game/rewards.ts";
 import { shopItems } from "../../src/content/shop.ts";
 import { applyPurchase, offerFor } from "../../src/game/shop.ts";
+import { willItRain } from "../../src/game/weather.ts";
 import { lightAt } from "../../src/game/timeOfDay.ts";
 
 const [normal] = villageStages;
@@ -79,4 +80,12 @@ describe("shop", () => {
     expect(applyPurchase(player, ["ninja"], item("ninja"))).toBeNull();
     expect(applyPurchase(player, [], item("captain"))).toBeNull();
   });
+});
+
+it("rains in about one visit of five, and never with reduced motion", () => {
+  expect(willItRain("", 0.19, false)).toBe(true);
+  expect(willItRain("", 0.2, false)).toBe(false);
+  expect(willItRain("?rain=1", 0.9, false)).toBe(true);
+  expect(willItRain("?rain=0", 0, false)).toBe(false);
+  expect(willItRain("?rain=1", 0, true)).toBe(false);
 });

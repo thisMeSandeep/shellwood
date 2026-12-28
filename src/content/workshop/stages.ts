@@ -369,7 +369,7 @@ export const workshopStages: Stage[] = [
       [`${root}/rubbish/bent-nail.txt`]: "A bent nail.\n",
     },
     learn: {
-      lines: ["Four jobs are left. Do job 1 before job 3, so that the copy has every plan.", "Use `ls` often, so that you always know what is where."],
+      lines: ["Four jobs are left. Do job 1 before job 3, so that the copy has every plan.", "Use `ls` often. The `Tab` key finishes a long name for you, and the Up arrow brings back earlier commands.", "`clear` empties the terminal, and `cd -` takes you back to the directory you were in before."],
       recap: [
         { command: "mkdir", meaning: "make a directory" },
         { command: "touch", meaning: "make an empty file" },

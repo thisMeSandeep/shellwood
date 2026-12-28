@@ -14,6 +14,7 @@ interface PlaceMapProps {
   startStageId: string | null;
   walkToStageId: string | null;
   timeOfDay: TimeOfDay;
+  raining: boolean;
   onStageClick: (stageId: string) => void;
   onWalkFinished: (stageId: string) => void;
   onStep: () => void;
@@ -39,6 +40,7 @@ export function PlaceMap(props: PlaceMapProps) {
         startStageId: latest.current.startStageId,
         states: latest.current.stageStates,
         timeOfDay: latest.current.timeOfDay,
+        raining: latest.current.raining,
         reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
         onStageClick: (id) => latest.current.onStageClick(id),
         onWalkFinished: (id) => latest.current.onWalkFinished(id),
@@ -66,5 +68,5 @@ export function PlaceMap(props: PlaceMapProps) {
     if (props.walkToStageId) scene.current?.walkTo(props.walkToStageId);
   }, [props.walkToStageId]);
 
-  return <div ref={host} className="map-canvas" />;
+  return <div ref={host} className="map-canvas" data-raining={props.raining} />;
 }

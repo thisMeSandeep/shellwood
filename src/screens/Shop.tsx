@@ -56,8 +56,10 @@ export function Shop({ player, owned, finishedPlaces, onBuy, onWear, onClose }: 
     <Modal title="Shop" className="shop" onClose={onClose}>
       <div className="shop-inside">
         <section className="shop-preview" aria-live="polite">
-          <span className="shop-figure"><CharacterSprite look={lookWith(worn, item)} scale={4} row={turns[turn]} /></span>
-          <button className="button small plain" onClick={() => setTurn((turn + 1) % turns.length)}>Turn</button>
+          <div className="shop-figure">
+            <CharacterSprite look={lookWith(worn, item)} scale={4} row={turns[turn]} />
+            <button className="button small plain" onClick={() => setTurn((turn + 1) % turns.length)}>Turn</button>
+          </div>
           <h3>{item.name}</h3>
           <p className="shop-coins"><i className="icon coin" aria-hidden="true" />You have {player.coins} coins</p>
           {offer === "owned" && (wears(item)

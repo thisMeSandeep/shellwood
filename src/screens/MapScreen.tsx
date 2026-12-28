@@ -13,6 +13,7 @@ interface Props {
   place: Place;
   bar: BarProps;
   states: StageStates;
+  raining: boolean;
   intro: boolean;
   from: string | null;
   next: string | null;
@@ -23,7 +24,7 @@ interface Props {
 
 const stateText = { locked: "Locked", current: "Next", completed: "Completed" };
 
-export function MapScreen({ place, bar, states, intro, from, next, justDone, onOpenStage, onWorld }: Props) {
+export function MapScreen({ place, bar, states, raining, intro, from, next, justDone, onOpenStage, onWorld }: Props) {
   const { player } = bar;
   const look = useMemo(() => ({ characterId: player.characterId, outfitId: player.outfitId }), [player.characterId, player.outfitId]);
   const { stages } = place;
@@ -79,7 +80,7 @@ export function MapScreen({ place, bar, states, intro, from, next, justDone, onO
       {mapFailed
         ? <section className="panel map-fallback"><h1>{place.name}: {place.module}</h1><p>The map could not start in this browser. You can still play every stage from this list.</p>{stageList}</section>
         : <PlaceMap layout={place.layout} reveal={justDone} onReveal={() => playEffect("unlock")} stageStates={states} look={look} startStageId={from} walkToStageId={walk?.id ?? null}
-            timeOfDay={player.timeOfDay} onStageClick={choose} onWalkFinished={arrive} onStep={playFootstep} onFail={() => setMapFailed(true)} />}
+            timeOfDay={player.timeOfDay} raining={raining} onStageClick={choose} onWalkFinished={arrive} onStep={playFootstep} onFail={() => setMapFailed(true)} />}
 
       <TopBar {...bar}>
         <button className="button" onClick={() => { playEffect("click"); onWorld(); }}>World map</button>

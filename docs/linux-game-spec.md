@@ -10,8 +10,9 @@ A free 2D browser game for learning Linux commands. Each module is a place on a 
 
 ### In version 1
 
-- World map with 7 places. Only the **Village** (Navigation module) is open. The other 6 are shown as "Coming soon".
-- Navigation place with 5 stages (content in section 9).
+- World map with 7 places. The **Village** (Navigation, 5 stages) and the **Workshop** (File System, 7 stages) can be played. The other 5 are shown as "Coming soon".
+- A place opens when the place before it is finished. Clouds cover the places that are not open.
+- Each place has its own map, which changes after every finished stage.
 - Character selection and naming.
 - Points, levels, stars and coins.
 - Place map larger than the screen, with a camera that follows the character.
@@ -25,7 +26,7 @@ A free 2D browser game for learning Linux commands. Each module is a place on a 
 
 - Backend, accounts, analytics or leaderboard
 - Free walking with arrow keys
-- A game world that changes when commands run, except that `cd` moves the character (section 4)
+- A game world that changes while commands run, except that `cd` moves the character (section 4). The map changes only after a stage is finished.
 - Hair, face or hat customisation
 - Export and import of the save data
 - Real Linux emulation
@@ -44,8 +45,8 @@ The theme is **exploration**. The player is a new explorer who arrives in a land
 | 6 | Power Station | Processes | Some machines will not stop |
 | 7 | Harbour | Networking | Ships cannot contact other harbours |
 
-- The world map shows both names, such as "Village: Navigation". Only the Village is open in version 1.
-- One guide character, **Mira**, speaks in every Village stage. She is friendly, patient and brief.
+- The world map shows both names, such as "Village: Navigation". The Village and the Workshop are playable in version 1.
+- One guide character, **Mira**, speaks in every stage. She is friendly, patient and brief.
 - Show the story introduction once, after the player is created: 3 short dialogue lines with a Skip button.
 - Story text must not delay learning. Use at most 2 story sentences before the first explanation in a stage.
 - The story must never make a command mean something it does not mean in real Linux.
@@ -102,6 +103,13 @@ The world map, place map and shop show a top bar with name, level, points, coins
 - The player can drag the map to look around. The camera returns to the character when it starts walking.
 - The world map is one image that fits the screen, built with HTML instead of PixiJS. Each place is a button. On small screens the map scrolls. It has no moving camera.
 
+### How a map changes
+
+- An object, lamp or chimney can have `from` and `until`, each with a stage id. It appears after the first stage is finished and disappears after the second.
+- After a stage is finished for the first time, the map opens, waits 0.8 seconds, shows the change with a sound, and then the character walks on.
+- The scene above the terminal shows the same changes. A finished place always shows its tidy map, also during a replay.
+- After the final stage, Mira says a closing line and offers the world map, where the clouds over the next place clear.
+
 ### Map layers, from back to front
 
 | Layer | Contents |
@@ -119,7 +127,8 @@ Trees and buildings that the character can walk behind must be separate images, 
 
 - Use `ParticleContainer` for leaves and rain. Create the particles once and reuse them; do not create new ones every frame.
 - Rain appears on about 1 in 5 visits to a place map. Leaves and birds appear in dry weather.
-- Rain plays a quiet looping sound.
+- The weather is chosen when the player enters a place from the world map, and stays until they leave. The first visit of a new player is dry.
+- Rain plays a quiet looping sound, darkens the map a little and turns on the lamps. It never shows or sounds in a stage.
 - Use about 500 raindrops and 40 leaves.
 
 ### Day and night
@@ -152,9 +161,10 @@ The React side uses only this component:
 interface PlaceMapProps {
   place: Place;
   stageStates: Record<string, { state: "locked" | "current" | "completed"; stars: number }>;
-  characterId: string;
-  outfitId: string;
-  startStageId: string;
+  look: { characterId: string; outfitId: string };
+  reveal: string | null; // the stage that was just finished
+  raining: boolean;
+  startStageId: string | null;
   walkToStageId: string | null;
   timeOfDay: "automatic" | "day" | "night";
   onStageClick: (stageId: string) => void;
@@ -250,18 +260,23 @@ Stages are data. Adding a normal stage must not require new component code.
 
 ```ts
 interface Place {
-  id: string;
+  id: string; // the same id as on the world map
   name: string;
-  backgroundImage: string;
-  worldPosition: { x: number; y: number }; // percentages
-  status: "open" | "comingSoon";
-  objects: MapObject[];
-  lamps: { x: number; y: number; radius: number }[]; // art pixels
+  module: string;
+  layout: Layout;
   stages: Stage[];
+  directories: Record<string, { label: string; at: Point; lift?: number }>; // where cd walks to
+  finishedLine: string; // Mira says this after the final stage
 }
 
-interface MapObject {
+interface Changing {
+  from?: string; // visible after this stage is finished
+  until?: string; // hidden after this stage is finished
+}
+
+interface MapObject extends Changing {
   image: string;
+  frames?: string[]; // moving pictures
   x: number; // centre of the bottom edge, art pixels
   y: number;
 }
@@ -271,9 +286,8 @@ interface Stage {
   title: string;
   kind: "normal" | "final";
   mapPosition: { x: number; y: number }; // art pixels
-  pathFromPrevious: { x: number; y: number }[]; // corners of the path, empty for stage 1
   files: Record<string, string>; // absolute path -> content
-  learn: { lines: string[]; example?: { command: string; output: string } };
+  learn: { lines: string[]; example?: { command: string; output: string; directory?: string } };
   practice?: { startDirectory: string; steps: PracticeStep[] };
   task: {
     startDirectory: string;
@@ -328,6 +342,18 @@ type Check =
 
 Completing it gives 200 points and 100 coins.
 
+### Later modules pay more
+
+The amounts above are for module 1. For module `n`, with `k = n - 1`:
+
+| Reward | Points | Coins |
+|---|---|---|
+| Task completed | 50 + 10k | 20 + 5k |
+| Each quiz question correct first time | 10 + 5k | 5 + k |
+| No hints used | 20 | 5 + 2k |
+| **Normal stage, maximum** | **100 + 25k** | **40 + 10k** |
+| Final stage | 200 + 50k | 100 + 25k |
+
 ### Stars
 
 | Stars | Normal stage | Final stage |
@@ -349,11 +375,12 @@ Save the best star result.
 |---|---|
 | 1 to 2 | Newcomer |
 | 3 to 5 | Traveller |
-| 6 to 9 | Explorer |
-| 10 to 14 | Pathfinder |
-| 15 and above | Master Explorer |
+| 6 to 10 | Explorer |
+| 11 to 16 | Pathfinder |
+| 17 to 27 | Trailblazer |
+| 28 and above | Master Explorer |
 
-- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title.
+- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. A perfect Village and Workshop give 1,600 points (level 7, Explorer) and 685 coins.
 - Show a short message with sound when the title changes.
 - Points never decrease. Coins decrease only through the shop.
 
@@ -361,21 +388,23 @@ Save the best star result.
 
 | Item | Type | Price |
 |---|---|---|
-| Male character 1 | Character | Free |
-| Female character 1 | Character | Free |
-| Male character 2 | Character | 150 |
-| Female character 2 | Character | 200 |
+| Short brown hair | Character | Free |
+| Long dark hair | Character | Free |
+| Black hair and beard | Character | 150 |
+| Red hair in a bun | Character | 200 |
 | Traveller Clothes | Outfit | Free |
 | Forest Ranger | Outfit | 100 |
 | Ninja | Outfit | 150 |
 | Ship Captain | Outfit | 200 |
+| Carpenter | Outfit | 250, on sale after the Workshop is finished |
 
 - Both free characters are owned from the start, so the player can switch between them.
 - Every outfit works with every character.
 - Switching character does not change the player's name.
 - Show a preview before purchase and ask for confirmation.
 - If the player has too few coins, disable the button and show how many more are needed.
-- Navigation pays at most 260 coins, so a player cannot buy everything in version 1. More places add more coins.
+- A bought item is put on at once.
+- All items cost 1,050 coins, and the first two places pay at most 685. Each later module can add its own outfit.
 
 ## 8. Saved data
 
@@ -405,6 +434,7 @@ interface ProgressRecord {
 ```
 
 - A `ProgressRecord` exists only for a completed stage. Calculate locked and unlocked states from these records; do not save them.
+- Version 2 of the database adds the inventory and `outfitId`. Older saves are upgraded and keep everything.
 - **Purchase:** in one transaction, check the balance and ownership, deduct coins and add the item.
 - **Stage completion:** in one transaction, update the progress record, points and coins.
 - Characters, prices and stage content stay in code, not in the database.
@@ -550,12 +580,12 @@ After stage 5, Mira says: "You found it. You can now find your way anywhere in t
 
 **Style:** top-down pixel art with a slightly tilted camera, similar to the reference image with the orange-roof house. Light green ground, one clear path and one main building per place. The reference is for style only; do not copy it into the game.
 
-- Draw each player as two layers: **character** (body, face and hair) and **outfit**.
-- Each outfit needs a male and a female sheet. All sheets must use the same frame size, order and position.
+- Draw each player in layers: **clothes** at the back, then the **person** (hands, face and hair), then the **hat and collar**. One outfit sheet holds the clothes, hat and collar.
+- Every outfit has one sheet that fits every character, except Traveller Clothes, which have a colour for each character. All sheets must use the same frame size, order and position.
 - Animations: idle and walk in 4 directions. For celebrate, move the idle image up and down in code.
 - The shop and character screens show the same sprite sheets as layered images with CSS, not PixiJS.
-- Version 1 needs 4 character sheets, 8 outfit sheets, 1 guide, 1 world map and 1 place map background.
-- The place map also needs separate images for its trees, buildings and lamps, plus small images for a leaf, bird, smoke and water movement. The lamp glow and raindrops are made in code.
+- Version 1 has 4 character sheets, 8 outfit sheets, 1 guide, 1 world map and 2 place map backgrounds.
+- The place map also needs separate images for its trees, buildings and lamps, plus small images for a leaf, bird, smoke and water movement. The lamp glow is made in code.
 - Draw all images in daylight, without lamp glow. The game adds night colours itself.
 - Use `image-rendering: pixelated` for sprites outside PixiJS, and scale sprites by whole numbers.
 - Keep the area around stage points free of trees and buildings.
@@ -628,7 +658,7 @@ src/
   screens/      one folder per screen
   terminal/     terminal component
   shell/        just-bash wrapper and custom commands
-  content/      places, stages, shop items
+  content/      one folder per place (stages, layout, place) and the shop items
   game/         checks, rewards, stars, unlocking (plain functions)
   database/     Dexie setup and transactions
   map/          all PixiJS code: camera, layers, weather, lighting
@@ -661,7 +691,7 @@ Play stages 1 to 5 after step 3, before spending time on art. If learning is not
 
 ## 15. Done when
 
-- A new player can create a character and finish all 5 Navigation stages.
+- A new player can create a character and finish all stages of the Village and the Workshop.
 - After a page refresh, name, progress, coins, inventory and selected outfit are unchanged.
 - Each task accepts different correct solutions, such as `cd village/market` or two separate `cd` commands.
 - Replaying a perfect stage gives no more coins. Replaying an imperfect stage can pay only the missing rewards.

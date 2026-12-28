@@ -10,5 +10,6 @@ level="loudnorm=I=-20:TP=-2"
 ffmpeg -v error -y -i "assets/TownTheme.mp3" -vn -af "$level" -ar 44100 -b:a 112k $out/map-day.mp3 &
 ffmpeg -v error -y -i "assets/night_tune3.ogg" -vn -af "$level" -ar 44100 -b:a 112k $out/map-night.mp3 &
 ffmpeg -v error -y -t 60 -i "assets/Birds and Wind - Ambient.ogg" -vn -af "$level" -ar 44100 -b:a 96k $out/birds.mp3 &
+ffmpeg -v error -y -i "assets/Rain MP3/3.mp3" -vn -af "$level" -ar 44100 -b:a 96k $out/rain.mp3 &
 wait
 rm -r "$tmp"

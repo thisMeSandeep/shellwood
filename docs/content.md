@@ -5,7 +5,7 @@ This is the full list of what the game teaches: 7 modules, 45 stages. Each modul
 | # | Place | Module | Stages | Commands | Status |
 |---|---|---|---|---|---|
 | 1 | Village | Navigation | 5 | `pwd` `ls` `cd` | **Built** |
-| 2 | Workshop | File System | 7 | `mkdir` `touch` `cp` `mv` `rm` `rmdir` and `*` | Next |
+| 2 | Workshop | File System | 7 | `mkdir` `touch` `cp` `mv` `rm` `rmdir` and `*` | **Built** |
 | 3 | Library | Reading and Searching | 7 | `cat` `head` `tail` `grep` `find` `man` | Planned |
 | 4 | Factory | Pipes and Text | 8 | `echo` `>` `>>` `\|` `wc` `sort` `uniq` `cut` | Planned |
 | 5 | Castle | Permissions | 6 | `ls -l` `chmod` `whoami` `groups` `chown` `sudo` | Planned |
@@ -45,13 +45,15 @@ The last stage of each module is a final task. It teaches nothing new, has no pr
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|
-| 1. Build a shelf | `mkdir name`, `mkdir a b`, `mkdir -p a/b/c` | Creating directories, and several levels at once | Make shelves for the tools |
-| 2. Blank labels | `touch name`, `touch a b` | Creating empty files. File endings are only part of the name. | Make a label file for each shelf |
-| 3. Make a copy | `cp file copy`, `cp file directory/`, `cp -r directory copy` | Source first, then destination. Directories need `-r`. | Copy a plan, then a whole toolbox |
+| 1. Build a shelf | `mkdir name`, `mkdir a b`, `mkdir -p a/b/c` | Creating directories, and several levels at once | Make a shelf inside a new directory |
+| 2. Blank labels | `touch name`, `touch a b` | Creating empty files. File endings are only part of the name. | Make two label files in one directory |
+| 3. Make a copy | `cp file copy`, `cp file directory/`, `cp -r directory copy` | Source first, then destination. Directories need `-r`. | Copy the whole tools directory and keep the original |
 | 4. Move and rename | `mv file directory/`, `mv old new` | One command does both jobs | Put a tool in the right place and correct a wrong name |
 | 5. Clear the floor | `rm file`, `rmdir directory`, `rm -r directory` | Deleting is permanent: there is no recycle bin | Remove the rubbish and keep the good files |
 | 6. Many at once | `*.txt`, `name*` with `ls`, `cp`, `mv`, `rm` | The shell replaces `*` with matching names. Run `ls` with a pattern before `rm`. | Move every plan with one command |
-| 7. The tidy workshop | Final task | | Put a messy workshop in order |
+| 7. The tidy workshop | Final task | | Do four jobs that use `mkdir`, `mv`, `cp -r`, `rm -r` and `*` |
+
+The map changes after every stage: shelves appear, labels are added, a cart is packed, tools are hung up, rubbish goes, plans are pinned up, and at the end the lamps, the saw and the gate come to life.
 
 ---
 
@@ -145,17 +147,17 @@ The last stage of each module is a final task. It teaches nothing new, has no pr
 
 ## Small helpers
 
-These do not have their own stage. Mira mentions each one once, when it first becomes useful.
+These do not have their own stage. Mira mentions each one once.
 
 | Helper | What it does | Mentioned in |
 |---|---|---|
-| `Tab` | Finishes a file or directory name | Village, stage 3 |
-| Up and Down arrows | Bring back earlier commands | Village, stage 4 |
-| `clear` or `Ctrl+L` | Clears the terminal | Workshop, stage 1 |
-| `cd -` | Goes back to the previous directory | Workshop, stage 4 |
+| `Tab` | Finishes a file or directory name | Workshop, stage 7 |
+| Up and Down arrows | Bring back earlier commands | Workshop, stage 7 |
+| `clear` or `Ctrl+L` | Clears the terminal | Workshop, stage 7 |
+| `cd -` | Goes back to the previous directory | Workshop, stage 7 |
 | `history` | Lists earlier commands. The shell returns nothing today, so the game must add it. | Library, stage 6 |
 
-The keys already work in the Village, but Mira does not mention them yet.
+All except `history` already work from the first stage.
 
 ## Not taught
 
@@ -165,6 +167,6 @@ The keys already work in the Village, but Mira does not mention them yet.
 
 ## Order of work
 
-1. Build modules 2, 3 and 4. They run on the shell as it is.
+1. Build modules 3 and 4. They run on the shell as it is.
 2. Then decide how much to simulate for the Castle. It is the smallest of the three simulated modules.
 3. Build the Power Station and the Harbour last, because almost everything in them must be simulated.

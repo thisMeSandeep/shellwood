@@ -62,6 +62,12 @@ function coin(): Canvas {
   return c;
 }
 
+function raindrop(): Canvas {
+  const c = new Canvas(4, 12);
+  for (let y = 0; y < 12; y++) c.set(3 - Math.floor(y / 4), y, y < 5 ? "#a9ccd8" : "#dff0f5");
+  return c;
+}
+
 /** Covers a place on the world map until it can be visited. */
 function clouds(): Canvas {
   const c = new Canvas(112, 84);
@@ -87,5 +93,7 @@ export const markerImages = (): Record<string, Canvas> => ({
   "bird-1": small(["XX.....XX", ".XXX.XXX.", "...XXX...", "....X...."], { X: "#fff8e8" }),
   "bird-2": small(["...XXX...", ".XXXXXXX.", "XX..X..XX", "........."], { X: "#fff8e8" }),
   smoke: small(["..XXXX..", ".XXXXXX.", "XXXXXXXX", "XXXXXXXX", ".XXXXXX.", "..XXX..."], { X: "#f1ece2" }),
+  raindrop: raindrop(),
+  splash: small([".X...X.", "..XXX.."], { X: "#e4f2f4" }),
   glint: small(["XXXXXXXX"], { X: "#cfe9e0" }),
 });

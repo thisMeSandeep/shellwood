@@ -12,6 +12,7 @@ let muted = false;
 let quiet = false;
 let currentMusic: Music | null = null;
 let birdsPlaying = false;
+let rainPlaying = false;
 let lastStep = 0;
 
 const effect = (name: string) => {
@@ -53,12 +54,14 @@ function fadeTo(name: string, volume: number): void {
 function refresh(): void {
   for (const name of ["map-day", "map-night"] as const) fadeTo(name, name === currentMusic ? musicLevel() : 0);
   fadeTo("birds", birdsPlaying && !quiet ? effectsVolume * 0.35 : 0);
+  fadeTo("rain", rainPlaying ? effectsVolume * 0.4 : 0);
 }
 
 /** quiet lowers the music while the player is inside a stage. */
-export function playMapMusic(night: boolean, inStage: boolean): void {
+export function playMapMusic(night: boolean, inStage: boolean, raining: boolean): void {
   currentMusic = night ? "map-night" : "map-day";
-  birdsPlaying = !night;
+  birdsPlaying = !night && !raining;
+  rainPlaying = raining;
   quiet = inStage;
   refresh();
 }

@@ -1,6 +1,6 @@
-# Shellwood prototype
+# Shellwood
 
-The Village (Navigation module) from `docs/linux-game-spec.md`, playable from start to finish.
+A browser game that teaches Linux commands. Two places are playable from start to finish: the Village (Navigation) and the Workshop (File System). The design is in `docs/linux-game-spec.md`.
 
     npm install
     npm run dev      # play it
@@ -11,7 +11,10 @@ The Village (Navigation module) from `docs/linux-game-spec.md`, playable from st
     npm run sounds   # rebuilds public/sounds from assets/ (needs ffmpeg)
 
 - All modules and commands: `docs/content.md`
-- Stage text and tasks: `src/content/navigation.ts`
-- Map positions, used by both the art and the game: `src/content/villageLayout.ts`
+- Each place has a folder in `src/content` with 3 files: `stages.ts` (text and tasks), `layout.ts` (map positions, used by both the art and the game) and `place.ts` (where `cd` walks to).
+- To add a place: make its folder, add it to `src/content/openPlaces.ts`, and draw its map in `tools/art`.
+- Map objects can appear or disappear when a stage is finished: use `from` and `until` in `layout.ts`.
+- Shop items and prices: `src/content/shop.ts`. Outfits are drawn in `tools/art/characters.ts`.
+- It rains on about 1 in 5 visits to a map. Add `?rain=1` or `?rain=0` to the address to choose.
 - To replace any picture, save a PNG with the same name and size in `public/images`. `npm run art` overwrites it.
 - Image and sound sources: `src/content/credits.ts`

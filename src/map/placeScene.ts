@@ -18,6 +18,7 @@ interface SceneOptions {
   startStageId: string | null; // null: the player is arriving for the first time
   states: StageStates;
   timeOfDay: TimeOfDay;
+  raining: boolean;
   reducedMotion: boolean;
   onStageClick: (stageId: string) => void;
   onWalkFinished: (stageId: string) => void;
@@ -36,7 +37,9 @@ export interface PlaceScene {
 const WALK_SPEED = 92; // art pixels per second
 const LIGHT_SCALE = 0.5;
 const LEAF_COUNT = 40;
-const MARKERS = ["stage-current", "stage-completed", "stage-locked", "star-full", "star-empty", "lock", "arrow", "leaf", "bird-1", "bird-2", "smoke", "glint"];
+const DROP_COUNT = 500;
+const SPLASH_COUNT = 60;
+const MARKERS = ["stage-current", "stage-completed", "stage-locked", "star-full", "star-empty", "lock", "arrow", "leaf", "bird-1", "bird-2", "smoke", "glint", "raindrop", "splash"];
 
 async function loadTexture(name: string): Promise<Texture> {
   return new Texture({ source: new ImageSource({ resource: await loadImage(name), scaleMode: "nearest" }) });
@@ -89,8 +92,9 @@ export async function createPlaceScene(host: HTMLElement, options: SceneOptions)
   const standing = new Container({ sortableChildren: true });
   const air = new Container();
   const lighting = new Container();
+  const rain = new Container();
   const signs = new Container();
-  world.addChild(new Sprite(textures[layout.ground]), ground, standing, air, lighting, signs);
+  world.addChild(new Sprite(textures[layout.ground]), ground, standing, air, lighting, rain, signs);
   app.stage.addChild(world);
 
   const glints = options.reducedMotion ? [] : layout.glints.map((p, i) => ({ s: sprite("glint", p.x, p.y, ground), offset: i * 1.7 }));
@@ -208,7 +212,7 @@ export async function createPlaceScene(host: HTMLElement, options: SceneOptions)
   const leaves = new ParticleContainer({ texture: textures.leaf, dynamicProperties: { position: true, rotation: true, color: true } });
   const smoke = new ParticleContainer({ texture: textures.smoke, dynamicProperties: { position: true, vertex: true, color: true } });
   air.addChild(smoke, leaves);
-  const leafState = Array.from({ length: options.reducedMotion ? 0 : LEAF_COUNT }, (_, i) => {
+  const leafState = Array.from({ length: options.reducedMotion || options.raining ? 0 : LEAF_COUNT }, (_, i) => {
     const particle = new Particle({ texture: textures.leaf, anchorX: 0.5, anchorY: 0.5, alpha: 0 });
     leaves.addParticle(particle);
     return { particle, tree: golden[i % golden.length], life: Math.random() * 9, x: Math.random(), speed: 0.8 + Math.random() * 0.5 };
@@ -218,9 +222,43 @@ export async function createPlaceScene(host: HTMLElement, options: SceneOptions)
     smoke.addParticle(particle);
     return { particle, chimney, offset: i / 7 };
   }));
-  const birds = Array.from({ length: options.reducedMotion ? 0 : 3 }, (_, i) => ({ s: sprite("bird-1", -100, -100, air), offset: i }));
+  const birds = Array.from({ length: options.reducedMotion || options.raining ? 0 : 3 }, (_, i) => ({ s: sprite("bird-1", -100, -100, air), offset: i }));
+
+  // ---- Rain. The drops stay near the camera, so none are wasted outside the screen.
+  const rainParticles = (name: string, count: number) => {
+    const layer = new ParticleContainer({ texture: textures[name], dynamicProperties: { position: true, color: true } });
+    rain.addChild(layer);
+    return Array.from({ length: options.raining ? count : 0 }, () => {
+      const particle = new Particle({ texture: textures[name], anchorX: 0.5, anchorY: 1, alpha: 0 });
+      layer.addParticle(particle);
+      return { particle, x: Math.random() * MAP_WIDTH, y: Math.random() * MAP_HEIGHT, speed: 0.8 + Math.random() * 0.4, offset: Math.random() };
+    });
+  };
+  const splashes = rainParticles("splash", SPLASH_COUNT);
+  const drops = rainParticles("raindrop", DROP_COUNT);
+  const wrap = (value: number, start: number, length: number) => start + ((((value - start) % length) + length) % length);
+  const moveRain = () => {
+    const left = camera.x - view.width / 2 - 10, top = camera.y - view.height / 2, width = view.width + 20, height = view.height + 14;
+    for (const { particle, x, y, speed } of drops) {
+      particle.x = wrap(x - time * 90 * speed, left, width);
+      particle.y = wrap(y + time * 430 * speed, top, height);
+      particle.alpha = 0.3 + speed * 0.25;
+    }
+    for (const splash of splashes) {
+      const t = (time * 2.2 * splash.speed + splash.offset) % 1;
+      if (t < 0.1) { splash.x = Math.random() * MAP_WIDTH; splash.y = Math.random() * MAP_HEIGHT; }
+      splash.particle.x = wrap(splash.x, left, width);
+      splash.particle.y = wrap(splash.y, top, height);
+      splash.particle.alpha = t < 0.1 ? 0 : (1 - t) * 0.6;
+    }
+  };
 
   // ---- Lighting
+  /** Rain makes the day a little darker, and the lamps come on. */
+  const lightNow = () => {
+    const light = lightAt(timeOfDay);
+    return options.raining ? { color: light.color.map((c, i) => c * [0.74, 0.81, 0.88][i]), glow: Math.max(light.glow, 0.45) } : light;
+  };
   const lightMap = RenderTexture.create({ width: MAP_WIDTH * LIGHT_SCALE, height: MAP_HEIGHT * LIGHT_SCALE });
   lightMap.source.scaleMode = "linear";
   const lightScene = new Container();
@@ -249,7 +287,7 @@ export async function createPlaceScene(host: HTMLElement, options: SceneOptions)
 
   let time = 0;
   const drawLight = () => {
-    const light = lightAt(timeOfDay);
+    const light = lightNow();
     lighting.visible = light.glow > 0 || light.color.some((c) => c < 255);
     if (!lighting.visible) return;
     lightColor.tint = (light.color[0] << 16) | (light.color[1] << 8) | light.color[2];
@@ -372,6 +410,7 @@ export async function createPlaceScene(host: HTMLElement, options: SceneOptions)
         if (waitingWalk) startWalk(waitingWalk);
       }
     }
+    if (options.raining) moveRain();
     drawLight();
   };
   app.ticker.add(update);
