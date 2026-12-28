@@ -1,5 +1,5 @@
 import { Canvas, hash } from "./canvas.ts";
-import { INK, bush, orangeRoof, paleStone, plaster, slateRoof, stone, tealRoof, window, wood } from "./palette.ts";
+import { INK, brick, bush, orangeRoof, paleStone, plaster, slateRoof, stone, tealRoof, window, wood } from "./palette.ts";
 import { flower, foliage } from "./nature.ts";
 
 export interface House {
@@ -8,7 +8,7 @@ export interface House {
   rise: number; // height of the gable triangle
   wall: number; // wall height below the roof edge
   roof: string[];
-  walls: "plaster" | "planks" | "stone";
+  walls: "plaster" | "planks" | "stone" | "brick";
   chimney?: number;
 }
 
@@ -29,6 +29,13 @@ export function stoneWall(x: number, y: number, shadow = false): string {
   const row = Math.floor(y / 8), column = Math.floor((x + (row % 2) * 7) / 14);
   if (y % 8 === 0 || (x + (row % 2) * 7) % 14 === 0) return paleStone[shadow ? 0 : 1];
   return paleStone[(shadow ? 1 : 3) - (hash(column, row, 9) > 0.78 ? 1 : 0) + (!shadow && hash(column, row, 10) > 0.86 ? 1 : 0)];
+}
+
+export function brickWall(x: number, y: number, shadow = false): string {
+  const row = Math.floor(y / 5), at = x + (row % 2) * 5;
+  if (y % 5 === 0 || at % 10 === 0) return brick[shadow ? 0 : 1];
+  const tone = hash(Math.floor(at / 10), row, 14);
+  return brick[(shadow ? 1 : 2) + (tone > 0.72 ? 1 : 0)];
 }
 
 export function door(c: Canvas, cx: number, base: number, w: number, h: number): void {
@@ -65,10 +72,11 @@ export function house(o: House): Canvas {
     if (y > base - 8) color = stone[hash(Math.floor(x / 9 + (y > base - 4 ? 0.5 : 0)), y > base - 4 ? 1 : 0, 6) > 0.5 ? 2 : 3];
     else if (o.walls === "planks") color = (x - cx + 200) % 9 === 0 ? wood[1] : shadow ? wood[2] : (x - cx + 200) % 9 === 1 ? wood[5] : wood[hash(Math.floor(x / 9), 1) > 0.5 ? 4 : 3];
     else if (o.walls === "stone") color = stoneWall(x, y, shadow);
+    else if (o.walls === "brick") color = brickWall(x, y, shadow);
     else color = shadow ? plaster[0] : hash(Math.floor(x / 5), Math.floor(y / 3), 8) > 0.9 ? plaster[1] : x > cx + inner * 0.55 ? plaster[2] : plaster[3];
     c.set(x, y, color);
   }
-  const beam = (x: number, y: number, w: number, h: number) => c.box(x, y, w, h, (px, py) => (o.walls === "stone" ? paleStone : wood)[px === x + 1 || py === y + 1 ? 4 : 2], INK);
+  const beam = (x: number, y: number, w: number, h: number) => c.box(x, y, w, h, (px, py) => (o.walls === "stone" || o.walls === "brick" ? paleStone : wood)[px === x + 1 || py === y + 1 ? 4 : 2], INK);
   beam(cx - inner, eave - 4, inner * 2 + 1, 7);
   beam(cx - inner, eave, 7, o.wall - 1);
   beam(cx + inner - 6, eave, 7, o.wall - 1);

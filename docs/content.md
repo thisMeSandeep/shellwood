@@ -7,7 +7,7 @@ This is the full list of what the game teaches: 7 modules, 45 stages. Each modul
 | 1 | Village | Navigation | 5 | `pwd` `ls` `cd` | **Built** |
 | 2 | Workshop | File System | 7 | `mkdir` `touch` `cp` `mv` `rm` `rmdir` and `*` | **Built** |
 | 3 | Library | Reading and Searching | 7 | `cat` `head` `tail` `grep` `find` `man` | **Built** |
-| 4 | Factory | Pipes and Text | 8 | `echo` `>` `>>` `\|` `wc` `sort` `uniq` `cut` | Planned |
+| 4 | Factory | Pipes and Text | 8 | `echo` `>` `>>` `\|` `wc` `sort` `uniq` `cut` | **Built** |
 | 5 | Castle | Permissions | 6 | `ls -l` `chmod` `whoami` `groups` `chown` `sudo` | Planned |
 | 6 | Power Station | Processes | 6 | `ps` `top` `&` `jobs` `fg` `bg` `kill` | Planned |
 | 7 | Harbour | Networking | 6 | `hostname` `ip` `ping` `curl` `ssh` `scp` | Planned |
@@ -85,14 +85,16 @@ The stages tell one mystery: a note leads to a reader, a lost key, a secret room
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|
-| 1. Fill the boxes | `echo text`, `>`, `>>` | Saving output. `>` replaces the file, `>>` adds to the end. | Write a label, then add a second line |
-| 2. Connect the machines | `command \| command` | The output of one command becomes the input of the next | Join `cat` and `grep` |
+| 1. Write the labels | `echo text`, `>`, `>>` | Saving output. `>` replaces the file, `>>` adds to the end. | Write a label, then add a second line |
+| 2. Connect the machines | `command \| command` | The output of one command becomes the input of the next | From the last 5 orders, show only the ones for apples |
 | 3. Count the goods | `wc file`, `wc -l`, `wc -w` | Counting lines and words | Count the orders for apples |
-| 4. Put them in order | `sort`, `sort -r`, `sort -n` | Sorting by letter, in reverse, and by number. Without `-n`, 10 comes before 9. | Sort boxes by weight |
+| 4. Put them in order | `sort`, `sort -r`, `sort -n` | Sorting by letter, in reverse, and by number. Without `-n`, 10 comes before 9. | Print the boxes from the heaviest to the lightest |
 | 5. Remove the doubles | `sort \| uniq`, `uniq -c` | `uniq` only joins lines that are next to each other, so sort first | Count how many there are of each fruit |
-| 6. Take one column | `cut -d , -f 2` | Taking one part of each line | List only the names from an order file |
-| 7. Catch the errors | `2> file` | Normal output and errors are separate | Save the errors from a broken machine |
-| 8. The best seller | Final task | | Find the most ordered item with one line of joined commands |
+| 6. Take one column | `cut -d , -f 2` | Taking one part of each line | Print only the names of the people who ordered plums |
+| 7. Catch the errors | `2> file` | Normal output and errors are separate | Save the good reports in one file and the errors in another |
+| 8. The festival train | Final task | | Find the most ordered fruit with joined commands, and save it in a file |
+
+The Moon festival is close and every machine stands still. Each stage starts one of them, and at the end the train is loaded and the lanterns are lit.
 
 ---
 
@@ -169,6 +171,5 @@ All of them work from the first stage.
 
 ## Order of work
 
-1. Build module 4, the Factory. It runs on the shell as it is.
-2. Then decide how much to simulate for the Castle. It is the smallest of the three simulated modules.
-3. Build the Power Station and the Harbour last, because almost everything in them must be simulated.
+1. Decide how much to simulate for the Castle, then build it. It is the smallest of the three simulated modules.
+2. Build the Power Station and the Harbour last, because almost everything in them must be simulated.

@@ -33,6 +33,7 @@ export interface Example {
 export interface PracticeStep {
   instruction: string;
   command: string;
+  fails?: boolean; // the command must show an error here
 }
 
 export interface QuizQuestion {
@@ -48,6 +49,8 @@ export type Check =
   | { type: "exists"; path: string; kind: "file" | "directory" }
   | { type: "missing"; path: string }
   | { type: "fileContains"; path: string; text: string }
+  /** Looks at a file. Spaces and empty lines at its start and end do not matter. */
+  | { type: "file"; path: string; includes?: string[]; excludes?: string[]; exactly?: string }
   | { type: "commandOutput"; commandName: string; includes: string }
   /** Looks only at what was printed, so any command that finds the answer is correct. */
   | { type: "output"; includes?: string[]; excludes?: string[]; exactly?: string };

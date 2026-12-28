@@ -73,7 +73,7 @@ export function StageScreen({ place, doneIds, stage, number, player, alreadyComp
 
   const commandFinished = async (outcome: ShellResult) => {
     setCwd(outcome.cwd);
-    if (step === "practise" && practised < practice.length && practiceStepDone(practice[practised].command, outcome)) {
+    if (step === "practise" && practised < practice.length && practiceStepDone(practice[practised], outcome)) {
       setPractised(practised + 1);
       playEffect("success");
     }

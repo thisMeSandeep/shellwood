@@ -103,7 +103,7 @@ export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
         </form>
       </div>
       <div className="phone-keys">
-        {[["Tab", finishWord], ["Up", () => browse(-1)], ...["/", "-", ".", "~", "|"].map((k) => [k, () => type(k)] as const)].map(([label, action]) => (
+        {[["Tab", finishWord], ["Up", () => browse(-1)], ...["/", "-", ".", "~", "|", ">"].map((k) => [k, () => type(k)] as const)].map(([label, action]) => (
           <button key={label as string} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => void (action as () => unknown)()}>{label as string}</button>
         ))}
       </div>

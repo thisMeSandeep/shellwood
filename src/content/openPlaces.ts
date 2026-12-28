@@ -1,7 +1,8 @@
+import { factory } from "./factory/place.ts";
 import type { Place } from "./placeTypes.ts";
 import { library } from "./library/place.ts";
 import { village } from "./village/place.ts";
 import { workshop } from "./workshop/place.ts";
 
 /** Places that can be played, in order. The ids match the world map. */
-export const places: Place[] = [village, workshop, library];
+export const places: Place[] = [village, workshop, library, factory];

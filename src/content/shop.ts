@@ -17,4 +17,5 @@ export const shopItems: ShopItem[] = [
   { id: "captain", kind: "outfit", name: "Ship Captain", price: 200 },
   { id: "carpenter", kind: "outfit", name: "Carpenter", price: 250, afterPlace: "workshop" },
   { id: "librarian", kind: "outfit", name: "Librarian", price: 300, afterPlace: "library" },
+  { id: "engineer", kind: "outfit", name: "Engineer", price: 350, afterPlace: "factory" },
 ];

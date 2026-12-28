@@ -10,7 +10,7 @@ A free 2D browser game for learning Linux commands. Each module is a place on a 
 
 ### In version 1
 
-- World map with 7 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 7 stages) and the **Library** (Reading and Searching, 7 stages) can be played. The other 4 are shown as "Coming soon".
+- World map with 7 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 7 stages), the **Library** (Reading and Searching, 7 stages) and the **Factory** (Pipes and Text, 8 stages) can be played. The other 3 are shown as "Coming soon".
 - A place opens when the place before it is finished. Clouds cover the places that are not open.
 - Each place has its own map, which changes after every finished stage.
 - Character selection and naming.
@@ -45,7 +45,7 @@ The theme is **exploration**. The player is a new explorer who arrives in a land
 | 6 | Power Station | Processes | Some machines will not stop |
 | 7 | Harbour | Networking | Ships cannot contact other harbours |
 
-- The world map shows both names, such as "Village: Navigation". The Village, the Workshop and the Library are playable in version 1.
+- The world map shows both names, such as "Village: Navigation". The Village, the Workshop, the Library and the Factory are playable in version 1.
 - One guide character, **Mira**, speaks in every stage. She is friendly, patient and brief.
 - Show the story introduction once, after the player is created: 3 short dialogue lines with a Skip button.
 - Story text must not delay learning. Use at most 2 story sentences before the first explanation in a stage.
@@ -301,6 +301,7 @@ interface Stage {
 interface PracticeStep {
   instruction: string;
   command: string;
+  fails?: boolean; // the command must show an error here
 }
 
 interface QuizQuestion {
@@ -317,6 +318,7 @@ type Check =
   | { type: "missing"; path: string }
   | { type: "fileContains"; path: string; text: string }
   | { type: "commandOutput"; commandName: string; includes: string }
+  | { type: "file"; path: string; includes?: string[]; excludes?: string[]; exactly?: string } // what is in a file
   | { type: "output"; includes?: string[]; excludes?: string[]; exactly?: string }; // any command that prints the answer
 ```
 
@@ -381,7 +383,7 @@ Save the best star result.
 | 17 to 27 | Trailblazer |
 | 28 and above | Master Explorer |
 
-- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. A perfect Village, Workshop and Library give 2,800 points (level 12, Pathfinder) and 1,195 coins.
+- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. A perfect Village, Workshop, Library and Factory give 4,375 points (level 18, Trailblazer) and 1,860 coins.
 - Show a short message with sound when the title changes.
 - Points never decrease. Coins decrease only through the shop.
 
@@ -399,6 +401,7 @@ Save the best star result.
 | Ship Captain | Outfit | 200 |
 | Carpenter | Outfit | 250, on sale after the Workshop is finished |
 | Librarian | Outfit | 300, on sale after the Library is finished |
+| Engineer | Outfit | 350, on sale after the Factory is finished |
 
 - Both free characters are owned from the start, so the player can switch between them.
 - Every outfit works with every character.
@@ -406,7 +409,7 @@ Save the best star result.
 - Show a preview before purchase and ask for confirmation.
 - If the player has too few coins, disable the button and show how many more are needed.
 - A bought item is put on at once.
-- All items cost 1,350 coins, and the first three places pay at most 1,195. Each later module can add its own outfit.
+- All items cost 1,700 coins, and the first four places pay at most 1,860. Each later module can add its own outfit.
 
 ## 8. Saved data
 
@@ -586,7 +589,7 @@ After stage 5, Mira says: "You found it. You can now find your way anywhere in t
 - Every outfit has one sheet that fits every character, except Traveller Clothes, which have a colour for each character. All sheets must use the same frame size, order and position.
 - Animations: idle and walk in 4 directions. For celebrate, move the idle image up and down in code.
 - The shop and character screens show the same sprite sheets as layered images with CSS, not PixiJS.
-- Version 1 has 4 character sheets, 9 outfit sheets, 1 guide, 1 world map and 3 place map backgrounds.
+- Version 1 has 4 character sheets, 10 outfit sheets, 1 guide, 1 world map and 4 place map backgrounds.
 - The place map also needs separate images for its trees, buildings and lamps, plus small images for a leaf, bird, smoke and water movement. The lamp glow is made in code.
 - Draw all images in daylight, without lamp glow. The game adds night colours itself.
 - Use `image-rendering: pixelated` for sprites outside PixiJS, and scale sprites by whole numbers.
@@ -649,7 +652,7 @@ Do not play the error sound for failed terminal commands. Errors are a normal pa
 - Never show a state by colour alone; also use an icon or text.
 - Support widths from 360 px. On phones, the scene becomes smaller and the terminal keeps most of the space.
 - When the phone keyboard is open, the task description, the latest output and the input must all stay visible.
-- On phones, show a row of buttons above the keyboard for `Tab`, `Up`, `/`, `-`, `.`, `~` and `|`.
+- On phones, show a row of buttons above the keyboard for `Tab`, `Up`, `/`, `-`, `.`, `~`, `|` and `>`.
 - Turn off automatic capital letters, autocorrect and spell check on the terminal input.
 
 ## 13. Folder structure
@@ -693,7 +696,7 @@ Play stages 1 to 5 after step 3, before spending time on art. If learning is not
 
 ## 15. Done when
 
-- A new player can create a character and finish all stages of the Village, the Workshop and the Library.
+- A new player can create a character and finish all stages of the Village, the Workshop, the Library and the Factory.
 - After a page refresh, name, progress, coins, inventory and selected outfit are unchanged.
 - Each task accepts different correct solutions, such as `cd village/market` or two separate `cd` commands.
 - Replaying a perfect stage gives no more coins. Replaying an imperfect stage can pay only the missing rewards.

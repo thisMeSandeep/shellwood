@@ -1,6 +1,6 @@
 # Shellwood
 
-A browser game that teaches Linux commands. Three places are playable from start to finish: the Village (Navigation), the Workshop (File System) and the Library (Reading and Searching). The design is in `docs/linux-game-spec.md`.
+A browser game that teaches Linux commands. Four places are playable from start to finish: the Village (Navigation), the Workshop (File System), the Library (Reading and Searching) and the Factory (Pipes and Text). The design is in `docs/linux-game-spec.md`.
 
     npm install
     npm run dev      # play it

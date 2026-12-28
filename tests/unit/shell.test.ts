@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { factory } from "../../src/content/factory/place.ts";
 import { library } from "../../src/content/library/place.ts";
 import { places } from "../../src/content/openPlaces.ts";
 import { allChecksPass, practiceStepDone } from "../../src/game/checks.ts";
@@ -73,9 +74,9 @@ describe("stages", () => {
   });
   it.each(allStages.filter((s) => s.practice))("$id: every practise step works", async (stage) => {
     const shell = createGameShell(stage.files, stage.practice!.startDirectory);
-    for (const step of stage.practice!.steps) expect(practiceStepDone(step.command, await shell.run(step.command))).toBe(true);
+    for (const step of stage.practice!.steps) expect(practiceStepDone(step, await shell.run(step.command))).toBe(true);
   });
-  it.each(library.stages.filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
+  it.each([...library.stages, ...factory.stages].filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
     const { command, output, directory } = stage.learn.example!;
     expect((await createGameShell(stage.files, directory!).run(command)).stdout.trimEnd()).toBe(output);
   });
@@ -94,6 +95,15 @@ describe("stages", () => {
     ["lib-shelves", ["cd shelves", "grep -r 'secret room' ."]], ["lib-shelves", ["grep -rl secret ."]],
     ["lib-find", ["cd shelves/travel/boats", "mv moon-diary.txt ../../stars"]], ["lib-man", ["cd shelves/stars", "grep --count moon moon-diary.txt"]], ["lib-man", ["grep moon shelves/stars/moon-diary.txt | wc -l"]],
     ["lib-page", ["cd secret-room", "cat letter.txt", "cd chest", "cat silver.page", "mv silver.page ../../book-of-lights"]],
+    ["fac-echo", ["echo \"Apples\" >apples.txt", "echo \"Keep cool\" >>apples.txt"]], ["fac-echo", ["echo Keep cool > apples.txt", "echo Apples > apples.txt", "echo Keep cool >> apples.txt"]],
+    ["fac-pipe", ["cat office/orders.txt | tail -n 5 | grep apples"]], ["fac-pipe", ["cd office", "tail -5 orders.txt | grep apples"]],
+    ["fac-count", ["grep -c apples office/orders.txt"]], ["fac-count", ["cat office/orders.txt | grep apples | wc -l"]],
+    ["fac-sort", ["cd scales", "sort -n -r weights.txt"]], ["fac-sort", ["cat scales/weights.txt | sort -nr"]],
+    ["fac-uniq", ["cat belt/today.txt | sort | uniq -c | sort -rn"]], ["fac-cut", ["cut -d, -f1,2 office/orders.txt | grep plums | cut -d, -f1 | sort"]],
+    ["fac-errors", ["cat cutter.txt washer.txt packer.txt 2> errors.txt", "cat cutter.txt washer.txt packer.txt > good.txt"]],
+    ["fac-errors", ["cd ..", "cat reports/cutter.txt reports/washer.txt reports/packer.txt 2>reports/errors.txt >reports/good.txt"]],
+    ["fac-best", ["cat office/festival.txt | cut -d , -f 2 | sort | uniq -c | sort -n | tail -n 1 > best.txt"]],
+    ["fac-best", ["cut -d , -f 2 office/festival.txt > fruit.txt", "sort fruit.txt | uniq -c > counted.txt", "sort -rn counted.txt | head -n 1 > best.txt"]],
     ["nav-letter", ["cd ..", "cd hall", "ls", "cd archive", "ls", "ls -a"]],
   ])("%s accepts another correct solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
@@ -108,6 +118,11 @@ describe("stages", () => {
     ["lib-head", ["tail desk/visitors.txt", "cat desk/visitors.txt", "head -n 3 desk/visitors.txt"]], ["lib-grep", ["cat desk/lost-and-found.txt", "grep key desk/lost-and-found.txt"]],
     ["lib-shelves", ["ls shelves/history", "cat shelves/history/old-house.txt"]], ["lib-find", ["cp shelves/travel/boats/moon-diary.txt shelves/stars/"]],
     ["lib-man", ["grep -n moon shelves/stars/moon-diary.txt", "man grep"]], ["lib-page", ["mv shelves/nature/blue.page book-of-lights/", "mv secret-room/chest/silver.page book-of-lights/"]],
+    ["fac-echo", ["echo Apples", "echo Apples > apples.txt", "echo Keep cool > apples.txt"]], ["fac-pipe", ["grep apples office/orders.txt", "tail -n 5 office/orders.txt"]],
+    ["fac-count", ["wc -l office/orders.txt", "grep apples office/orders.txt"]], ["fac-sort", ["sort scales/weights.txt", "sort -r scales/weights.txt", "sort -n scales/weights.txt"]],
+    ["fac-uniq", ["uniq -c belt/today.txt", "sort belt/today.txt | uniq"]], ["fac-cut", ["grep plums office/orders.txt", "cut -d , -f 1 office/orders.txt", "grep plums office/orders.txt | cut -d , -f 2"]],
+    ["fac-errors", ["cat cutter.txt washer.txt packer.txt", "cat cutter.txt washer.txt packer.txt > good.txt", "cat cutter.txt washer.txt packer.txt > good.txt 2> good.txt"]],
+    ["fac-best", ["cut -d , -f 2 office/festival.txt | uniq -c | sort -rn | head -n 1 > best.txt", "sort -t , -k 3 -rn office/festival.txt | head -n 1 > best.txt", "cut -d , -f 2 office/festival.txt | sort | uniq -c > best.txt"]],
   ])("%s refuses the wrong solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
     const shell = createGameShell(stage.files, stage.task.startDirectory);
@@ -124,7 +139,14 @@ describe("stages", () => {
   });
   it("does not accept a practise command that failed", async () => {
     const shell = open("/home/player/village");
-    expect(practiceStepDone("cd village", await shell.run("cd village"))).toBe(false);
+    expect(practiceStepDone({ instruction: "", command: "cd village" }, await shell.run("cd village"))).toBe(false);
+  });
+  it("accepts a practise command with fewer spaces around arrows and pipes, but no other command", async () => {
+    const shell = open(), step = { instruction: "", command: "ls | head -n 1 > x.txt" };
+    expect(practiceStepDone(step, await shell.run("ls|head -n 1 >x.txt"))).toBe(true);
+    expect(practiceStepDone(step, await shell.run("ls | head -n 1 >> x.txt"))).toBe(false);
+    expect(practiceStepDone({ ...step, command: "cat no.txt" }, await shell.run("cat no.txt"))).toBe(false);
+    expect(practiceStepDone({ ...step, command: "cat no.txt", fails: true }, await shell.run("cat no.txt"))).toBe(true);
   });
   it("plain ls does not reveal the hidden map", async () => {
     const stage = allStages[1];

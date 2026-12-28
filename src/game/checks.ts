@@ -1,5 +1,9 @@
-import type { Check } from "../content/types.ts";
+import type { Check, PracticeStep } from "../content/types.ts";
 import type { GameShell, ShellResult } from "../shell/gameShell.ts";
+
+type TextRule = { includes?: string[]; excludes?: string[]; exactly?: string };
+const matches = (text: string, { includes = [], excludes = [], exactly }: TextRule) =>
+  includes.every((part) => text.includes(part)) && !excludes.some((part) => text.includes(part)) && (exactly === undefined || text.trim() === exactly);
 
 export async function checkPasses(check: Check, shell: GameShell, result: ShellResult): Promise<boolean> {
   switch (check.type) {
@@ -16,10 +20,9 @@ export async function checkPasses(check: Check, shell: GameShell, result: ShellR
         && result.command.split(/[\s;|&()]+/).includes(check.commandName)
         && result.stdout.includes(check.includes);
     case "output":
-      return result.exitCode === 0
-        && (check.includes ?? []).every((text) => result.stdout.includes(text))
-        && !(check.excludes ?? []).some((text) => result.stdout.includes(text))
-        && (check.exactly === undefined || result.stdout.trim() === check.exactly);
+      return result.exitCode === 0 && matches(result.stdout, check);
+    case "file":
+      return (await shell.exists(check.path)) && !(await shell.isDirectory(check.path)) && matches(await shell.readFile(check.path), check);
   }
 }
 
@@ -29,8 +32,9 @@ export async function allChecksPass(checks: Check[], shell: GameShell, result: S
   return true;
 }
 
-const tidy = (command: string) => command.trim().replace(/\s+/g, " ");
+/** Extra spaces do not matter, and neither do missing spaces around pipes and arrows. */
+const tidy = (command: string) => command.replace(/\s*(2?>>?|\|)\s*/g, " $1 ").trim().replace(/\s+/g, " ");
 
-export function practiceStepDone(expected: string, result: ShellResult): boolean {
-  return result.exitCode === 0 && tidy(result.command) === tidy(expected);
+export function practiceStepDone(step: PracticeStep, result: ShellResult): boolean {
+  return result.exitCode === (step.fails ? 1 : 0) && tidy(result.command) === tidy(step.command);
 }
