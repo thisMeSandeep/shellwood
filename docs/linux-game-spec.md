@@ -578,7 +578,7 @@ After stage 5, Mira says: "You found it. You can now find your way anywhere in t
 
 ## 10. Art
 
-**Style:** top-down pixel art with a slightly tilted camera, similar to the reference image with the orange-roof house. Light green ground, one clear path and one main building per place. The reference is for style only; do not copy it into the game.
+**Style:** top-down pixel art with a slightly tilted camera. Light green ground, one clear path and one main building per place.
 
 - Draw each player in layers: **clothes** at the back, then the **person** (hands, face and hair), then the **hat and collar**. One outfit sheet holds the clothes, hat and collar.
 - Every outfit has one sheet that fits every character, except Traveller Clothes, which have a colour for each character. All sheets must use the same frame size, order and position.
