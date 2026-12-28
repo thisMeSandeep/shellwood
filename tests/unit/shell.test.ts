@@ -3,6 +3,7 @@ import { castle } from "../../src/content/castle/place.ts";
 import { factory } from "../../src/content/factory/place.ts";
 import { harbour } from "../../src/content/harbour/place.ts";
 import { library } from "../../src/content/library/place.ts";
+import { mines } from "../../src/content/mines/place.ts";
 import { power } from "../../src/content/power/place.ts";
 import { places } from "../../src/content/openPlaces.ts";
 import { allChecksPass, practiceStepDone } from "../../src/game/checks.ts";
@@ -392,6 +393,67 @@ describe("less and nano", () => {
   });
 });
 
+describe("storage", () => {
+  const inMine = (id: string, start?: string) => { const stage = allStages.find((s) => s.id === id)!; return shellFor(stage, start ?? stage.task.startDirectory); };
+  const out = async (shell: GameShell, command: string) => { const r = await shell.run(command); return (r.stdout + r.stderr).trimEnd(); };
+
+  it("df shows the full disk of the mine, and only the disk that was asked for", async () => {
+    const shell = inMine("mine-df");
+    expect(await out(shell, "df -h")).toMatch(/\/dev\/sda1 .* 33% \/\n\/dev\/sdb1 +4\.0M +3\.7M +\d+K +91% \/home\/player\/mines$/);
+    expect((await out(shell, "df -h .")).split("\n")).toHaveLength(2);
+    expect(await out(shell, "df -h ~")).toContain("/dev/sda1");
+    expect(await out(shell, "df nothing")).toBe("df: nothing: No such file or directory");
+    // Other stages have one ordinary disk
+    expect((await out(open(), "df")).split("\n")).toHaveLength(2);
+  });
+  it("nothing can be saved on a full disk", async () => {
+    const shell = inMine("mine-room"), full = "No space left on device";
+    for (const command of ["cp west/carts.txt copy.txt", "cp -r north north2", "tar -cf north.tar north", "cat west/* west/* > big.txt"]) {
+      const result = await shell.run(command);
+      expect([command, result.exitCode === 0, result.stderr.includes(full)]).toEqual([command, false, true]);
+    }
+    expect(await out(shell, "rm -r north; cp west/carts.txt copy.txt; ls")).toContain("copy.txt");
+  });
+  it("du adds everything up, and sort -h understands the sizes", async () => {
+    const shell = inMine("mine-du");
+    expect(await out(shell, "du -sh * | sort -h")).toBe("100K\tsouth\n304K\teast\n424K\tnorth\n2.9M\twest");
+    expect((await out(shell, "du -sh * | sort -rh")).split("\n")[0]).toBe("2.9M\twest");
+    expect(await out(shell, "du -h west | tail -n 2")).toBe("36K\twest/ropes\n2.9M\twest");
+    expect(await out(shell, "du -sh nothing")).toBe("du: cannot access 'nothing': No such file or directory");
+    // sort without -h stays as it was
+    expect(await out(shell, "printf '10\\n9\\n' | sort")).toBe("10\n9");
+    expect(await out(shell, "printf '10\\n9\\n' | sort -n")).toBe("9\n10");
+  });
+  it("free shows much more available than free memory", async () => {
+    const [, , , free, , , available] = (await out(inMine("mine-free"), "free")).split("\n")[1].split(/\s+/).map(Number);
+    expect(free).toBeLessThan(100_000);
+    expect(available).toBeGreaterThan(300 * 1024);
+  });
+  it("gzip makes a file smaller and gunzip brings back the same text", async () => {
+    const shell = inMine("mine-gzip"), before = await out(shell, "cat autumn.txt");
+    await shell.run("gzip autumn.txt");
+    expect(Number(await out(shell, "wc -c < autumn.txt.gz"))).toBeLessThan(before.length / 3);
+    expect(await out(shell, "zcat autumn.txt.gz")).toBe(before);
+    expect(await out(shell, "gzip autumn.txt.gz")).toContain("already has .gz suffix");
+    await shell.run("gunzip autumn.txt.gz");
+    expect(await out(shell, "cat autumn.txt")).toBe(before);
+    expect(await out(shell, "gzip ../reports")).toContain("is a directory");
+    expect(await out(shell, "gzip -k spring.txt; gzip spring.txt")).not.toContain("<path>");
+  });
+  it("tar packs and unpacks a directory without a change", async () => {
+    const shell = inMine("mine-pack");
+    expect(await out(shell, "tar czf t.tar.gz tools && mkdir new && tar -xzf t.tar.gz -C new && diff tools/history.txt new/tools/history.txt && echo same")).toBe("same");
+    expect(await out(shell, "tar -tzf t.tar.gz")).toBe("tools/\ntools/axe.txt\ntools/hammer.txt\ntools/history.txt\ntools/ropes/\ntools/ropes/long.txt");
+    expect(await out(shell, "file t.tar.gz")).toContain("gzip compressed data");
+    expect(await out(shell, "tar -czf t2.tar.gz nothing")).toContain("tar: nothing: Cannot stat: No such file or directory");
+    expect(await out(shell, "tar -tf nothing.tar.gz")).toContain("Cannot open: No such file or directory");
+    expect(await out(shell, "tar -xzf notes.txt")).toContain("not in gzip format");
+    // The wrong order does not destroy the directory
+    expect(await out(shell, "tar -czf tools t.tar.gz")).toContain("Is a directory");
+    expect(await out(shell, "cat tools/axe.txt")).toContain("red handle");
+  });
+});
+
 describe("help", () => {
   it("knows one line about every command that a stage teaches", async () => {
     const shell = open(), words = new Set(allStages.flatMap((s) => s.command.split(", ").map((c) => c.split(" ")[0])).filter((w) => /^[a-z]{2,}$/.test(w) && !["final", "task", "exit"].includes(w)));
@@ -416,7 +478,7 @@ describe("stages", () => {
     const shell = shellFor(stage, stage.practice!.startDirectory);
     for (const step of stage.practice!.steps) expect(practiceStepDone(step, await play(shell, step.command, step.edit === undefined ? step.key : { edit: step.edit }))).toBe(true);
   });
-  it.each([...library.stages, ...factory.stages, ...castle.stages, ...power.stages, ...harbour.stages].filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
+  it.each([...library.stages, ...factory.stages, ...castle.stages, ...power.stages, ...harbour.stages, ...mines.stages].filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
     const { command, output, directory } = stage.learn.example!;
     expect((await shellFor(stage, directory!).run(command)).stdout.trimEnd().replace(/\w{3} [ \d]\d \d\d:\d\d/, "DATE")).toBe(output.replace(/\w{3} [ \d]\d \d\d:\d\d/, "DATE"));
   });
@@ -464,6 +526,11 @@ describe("stages", () => {
     ["pow-alias", ["echo \"alias busy='ps aux --sort=-%cpu'\" >> ~/.bashrc", "source ~/.bashrc", "busy"]], ["pow-alias", ["cd", "echo 'alias busy=\"ps aux --sort=-%cpu\"' >> .bashrc", ". .bashrc", "busy | head -n 3"]],
     ["net-curl", ["wget weather-station/tomorrow.txt", "mv tomorrow.txt report.txt"]], ["net-curl", ["wget -q -O report.txt http://weather-station/tomorrow.txt"]],
     ["nav-letter", ["cd ..", "cd hall", "ls", "cd archive", "ls", "ls -a"]],
+    ["mine-df", ["cd ..", "df -h", "echo 91 >board/full.txt"]], ["mine-du", ["rm -r west/dust"]], ["mine-du", ["cd west/dust", "du -h ..", "rm *", "cd ..", "rmdir dust"]],
+    ["mine-free", ["free -m", "echo 418 > memory.txt"]], ["mine-free", ["free -h | tail -n 2 | head -n 1 | tr -s ' ' | cut -d ' ' -f 7 > memory.txt"]],
+    ["mine-gzip", ["cd ..", "du -h reports/*", "gzip reports/summer.txt"]], ["mine-open", ["cd ..", "file cave/*", "tar xf cave/barrel -C cave"]], ["mine-open", ["tar -xvzf barrel"]],
+    ["mine-pack", ["tar -cvzf tools.tar.gz tools/", "tar -tzvf tools.tar.gz"]], ["mine-pack", ["cd ..", "tar -czf cart/tools.tar.gz -C cart tools", "tar tf cart/tools.tar.gz"]],
+    ["mine-room", ["tar -czf north.tar.gz north && tar -tf north.tar.gz && rm -r north", "df"]],
   ])("%s accepts another correct solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
     const shell = shellFor(stage, stage.task.startDirectory);
@@ -495,6 +562,10 @@ describe("stages", () => {
     ["fs-nano", ["echo Hammers and saws > shelf.txt"]], ["lib-less", ["less stand/house-book.txt", "q", "cd corners/stairs"]], ["fac-history", ["history", "!!", "!12", "!99"]],
     ["pow-env", ["./signal.sh", "COLOR=green", "./signal.sh", "cat signal.sh", "echo $COLOR", "export COLOR=blue", "./signal.sh"]],
     ["pow-alias", ["alias busy='ps aux --sort=-%cpu'", "busy", "echo \"alias busy='ps aux'\" >> ~/.bashrc", "cat ~/.bashrc"]], ["net-curl", ["wget weather-station/tomorrow.txt", "wget -O report.txt weather-station/nothing.txt"]],
+    ["mine-df", ["df -h .", "echo 33% > full.txt", "df -h > full.txt"]], ["mine-du", ["rm -r north", "rm -r west"]], ["mine-free", ["echo 48Mi > memory.txt", "free -h > memory.txt", "echo 1.0Gi > memory.txt"]],
+    ["mine-gzip", ["gzip -k summer.txt", "gzip winter.txt"]], ["mine-gzip", ["gzip *"]], ["mine-open", ["cat barrel", "tar -tf barrel", "tar -xzf bottle", "mv barrel barrel.tar.gz"]],
+    ["mine-pack", ["tar -czf tools.tar.gz tools/axe.txt", "tar -tf tools.tar.gz", "gzip tools", "mv tools tools.tar.gz", "tar -tf tools.tar.gz"]],
+    ["mine-room", ["df -h", "rm -r north", "df -h"]], ["mine-room", ["tar -czf north.tar.gz north", "df -h", "tar -czf west.tar.gz west", "rm -r west", "df -h"]],
     ["pow-wheel", ["./generator.sh &", "kill 512", "pkill -9 wheel"]], ["pow-wheel", ["kill -9 512", "./generator.sh", "Ctrl+C"]],
   ])("%s refuses the wrong solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;

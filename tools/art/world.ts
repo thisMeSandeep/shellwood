@@ -1,9 +1,13 @@
 import { Canvas, hash, noise, random } from "./canvas.ts";
-import { WORLD_HEIGHT, WORLD_WIDTH, worldPlaces } from "../../src/content/places.ts";
+import { WORLD_HEIGHT, WORLD_WIDTH, worldPlaces as allPlaces } from "../../src/content/places.ts";
 import { smoothPath } from "../../src/map/path.ts";
 import { foliage, rock } from "./nature.ts";
 import { INK, bush, gold, grass, leaf, orangeRoof, plaster, slateRoof, stone, tealRoof, tile, water, window, wood } from "./palette.ts";
 
+/** The places on the big island, which one road connects. */
+const worldPlaces = allPlaces.filter((p) => !p.byBoat);
+const BIG_ISLAND = 480; // the part of the map where it lies
+const mountain = ["#3b3450", "#524966", "#6b6180", "#867c98", "#a49ab0", "#c5bccb"];
 const purpleRoof = ["#3f2c4f", "#5a4070", "#75578c", "#9175a6", "#b096c0"];
 const brick = ["#6e2f20", "#8f4430", "#a9583f", "#c27455"];
 
@@ -91,14 +95,29 @@ const drawings: Record<string, (c: Canvas, x: number, y: number) => void> = {
     doorway(c, x - 13, y, 6, 9);
     miniHouse(c, x + 12, y, 14, 11, 9, 9, tealRoof, plaster); doorway(c, x + 12, y, 6, 8);
   },
+  mines(c, x, y) {
+    const shade = (px: number, py: number, middle: number) => mountain[Math.max(1, Math.min(5, Math.round(3.4 - (px - middle) / 9 + (hash(px >> 2, py >> 2, 6) - 0.5) * 1.6)))];
+    c.polygon([[x - 30, y], [x - 22, y - 22], [x - 12, y - 32], [x - 4, y - 20], [x + 4, y]], (px, py) => shade(px, py, x - 14));
+    c.polygon([[x - 14, y], [x - 4, y - 28], [x + 5, y - 44], [x + 14, y - 30], [x + 28, y]], (px, py) => shade(px, py, x + 5));
+    c.polygon([[x + 1, y - 37], [x + 5, y - 43], [x + 9, y - 37], [x + 6, y - 35]], mountain[5]);
+    // The mouth of the mine, the lift and a crystal
+    c.box(x - 8, y - 14, 17, 15, "#1f1a2b", INK); c.rect(x - 10, y - 16, 21, 3, wood[4]); c.rect(x - 9, y - 13, 3, 14, wood[3]); c.rect(x + 7, y - 13, 3, 14, wood[3]); c.rect(x - 1, y - 10, 3, 4, window[2]);
+    for (const s of [-1, 1]) c.line(x - 21, y - 31, x - 21 + s * 7, y, wood[1], 2); c.line(x - 25, y - 14, x - 17, y - 14, wood[2]); c.ellipse(x - 21, y - 33, 6, 6, INK); c.ellipse(x - 21, y - 33, 4.6, 4.6, "#d9404c"); c.ellipse(x - 21, y - 33, 2, 2, INK);
+    c.polygon([[x + 17, y], [x + 16, y - 9], [x + 19, y - 14], [x + 22, y - 9], [x + 22, y]], "#4cc2c0"); c.rect(x + 18, y - 9, 1, 8, "#8ff0e2");
+  },
 };
 
 export function world(): Canvas {
   const c = new Canvas(WORLD_WIDTH, WORLD_HEIGHT);
   const inland = (x: number, y: number) => 1 - (Math.abs((x - 240) / 212) ** 3.4 + Math.abs((y - 156) / 122) ** 3.4) + (noise(x / 26, y / 26, 7) - 0.5) * 0.62 + (noise(x / 7, y / 7, 8) - 0.5) * 0.12;
+  // The small island of the mines, far from the road
+  const mine = allPlaces.find((p) => p.byBoat)!;
+  const small = (x: number, y: number) => 1 - ((x - mine.x) / 39) ** 2 - ((y - mine.y + 8) / 27) ** 2 + (noise(x / 9, y / 9, 9) - 0.5) * 0.5;
   for (let y = 0; y < WORLD_HEIGHT; y++) for (let x = 0; x < WORLD_WIDTH; x++) {
-    const d = inland(x, y);
-    if (d < 0.1) c.set(x, y, d > 0.075 ? water[5] : d > -0.04 ? water[4] : d > -0.2 ? water[3] : d > -0.5 ? water[2] : d > -0.95 ? water[1] : water[0]);
+    const d = Math.max(inland(x, y), small(x, y));
+    // The water gets deep at the edges of the picture, so it has no hard border
+    const edge = Math.min(x, WORLD_WIDTH - 1 - x, y, WORLD_HEIGHT - 1 - y), sea = d - Math.max(0, 1 - (edge + (noise(x / 14, y / 14, 11) - 0.5) * 10) / 24) * 1.1;
+    if (d < 0.1) c.set(x, y, d > 0.075 ? water[5] : sea > -0.04 ? water[4] : sea > -0.2 ? water[3] : sea > -0.5 ? water[2] : sea > -0.95 ? water[1] : water[0]);
     else if (d < 0.17) c.set(x, y, d < 0.115 ? "#8b7a55" : "#e6d3a0");
     else {
       const n = noise(x / 44, y / 26, 1) * 0.7 + noise(x / 9, y / 6, 2) * 0.3;
@@ -106,7 +125,7 @@ export function world(): Canvas {
     }
   }
   const next = random(12);
-  for (let i = 0; i < 260; i++) { const x = next() * WORLD_WIDTH, y = next() * WORLD_HEIGHT; if (inland(x, y) > 0.22) { c.set(x, y, grass[0]); c.set(x + 1, y - 1, grass[0]); } }
+  for (let i = 0; i < 260; i++) { const x = next() * BIG_ISLAND, y = next() * WORLD_HEIGHT; if (inland(x, y) > 0.22) { c.set(x, y, grass[0]); c.set(x + 1, y - 1, grass[0]); } }
 
   const route = smoothPath(worldPlaces.map((p, i) => ({ x: p.x + (i % 2 ? 2 : -2), y: p.y + 5 })));
   for (const [r, color] of [[4, "#6d7f38"], [3, tile[0]], [2, tile[3]]] as const) for (const p of route) c.ellipse(p.x, p.y, r, r * 0.8, color);
@@ -117,6 +136,11 @@ export function world(): Canvas {
   c.polygon([[440, 246], [466, 246], [461, 254], [445, 254]], wood[2]); c.rect(452, 226, 2, 20, wood[1]);
   c.polygon([[455, 228], [455, 243], [466, 243]], "#f8efd8"); c.polygon([[450, 231], [450, 243], [442, 243]], "#e2d0ad");
   c.rect(438, 255, 30, 1, water[5]);
+
+  // The way of the boat to the mines
+  const crossing = smoothPath([{ x: 466, y: 214 }, { x: 492, y: 204 }, { x: 506, y: 180 }, { x: 498, y: 158 }]);
+  crossing.forEach((p, i) => { if (i % 5 < 2) c.rect(p.x, p.y, 2, 1, "#e2f4ec"); });
+  c.polygon([[500, 193], [517, 192], [513, 198], [504, 198]], wood[2]); c.rect(508, 180, 1, 13, wood[1]); c.polygon([[510, 181], [510, 191], [517, 191]], "#f8efd8"); c.rect(501, 199, 15, 1, water[5]);
 
   // Woods and rocks, away from the road and the places
   const spots: [number, number][] = [];
@@ -139,7 +163,7 @@ export function world(): Canvas {
       c.draw(t, Math.round(x - 14), Math.round(y - 30));
     },
   }));
-  for (const p of worldPlaces) things.push({
+  for (const p of allPlaces) things.push({
     y: p.y,
     draw: () => {
       const picture = new Canvas(100, 80);

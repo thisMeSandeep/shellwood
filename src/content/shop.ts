@@ -21,4 +21,5 @@ export const shopItems: ShopItem[] = [
   { id: "knight", kind: "outfit", name: "Knight", price: 400, afterPlace: "castle" },
   { id: "inventor", kind: "outfit", name: "Inventor", price: 450, afterPlace: "power-station" },
   { id: "pirate", kind: "outfit", name: "Pirate", price: 500, afterPlace: "harbour" },
+  { id: "miner", kind: "outfit", name: "Miner", price: 550, afterPlace: "mines" },
 ];

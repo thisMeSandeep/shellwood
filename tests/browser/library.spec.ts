@@ -35,7 +35,7 @@ test("the last three stages of the library, until the great lamp burns", async (
   await shot(page, "library-night");
   await page.getByRole("button", { name: "To the world map" }).click();
   await expect(page.getByRole("heading", { name: "Factory: Pipes and Text" })).toBeVisible();
-  await expect(page.locator(".world-clouds")).toHaveCount(4);
+  await expect(page.locator(".world-clouds")).toHaveCount(5);
   await page.getByRole("button", { name: "Shop", exact: true }).click();
   await page.locator(".shop-item", { hasText: "Librarian" }).click();
   await expect(page.getByText("This costs 300 coins. You need 30 more.")).toBeVisible();

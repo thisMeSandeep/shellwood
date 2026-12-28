@@ -2,7 +2,7 @@
 
 This is the full list of what the game teaches: 8 modules, 57 stages. Each module is one place on the world map. Each stage teaches one idea and uses only commands that were taught earlier.
 
-50 stages are built. The 7 others, in the Mines, are marked **New**.
+All 57 stages are built.
 
 | # | Place | Module | Stages | Commands | Status |
 |---|---|---|---|---|---|
@@ -13,12 +13,9 @@ This is the full list of what the game teaches: 8 modules, 57 stages. Each modul
 | 5 | Castle | Permissions | 6 | `ls -l` `chmod` `whoami` `groups` `chown` `sudo` | **Built** |
 | 6 | Power Station | Processes | 8 | `ps` `top` `&` `jobs` `fg` `bg` `kill` `env` `export` `alias` `source` | **Built** |
 | 7 | Harbour | Networking | 6 | `hostname` `ip` `ping` `curl` `wget` `ssh` `who` `scp` | **Built** |
-| 8 | Mines | Storage and Archives | 7 | `df` `du` `free` `gzip` `gunzip` `file` `tar` | **New** |
+| 8 | Mines | Storage and Archives | 7 | `df` `du` `free` `gzip` `gunzip` `file` `tar` | **Built** |
 
-**Shell support** says whether the simulated shell (`just-bash` 3.6.5) can already run the commands:
-
-- **Ready:** the real command works. Every command in modules 1 to 4 was run and checked, except those that the game adds itself.
-- **Simulate:** we must write a small version of the command.
+**Shell support** says what the simulated shell (`just-bash` 3.6.5) does itself, and what the game adds to it.
 
 The last stage of each module is a final task. It teaches nothing new, has no practise step and no quiz, and needs several commands together.
 
@@ -163,22 +160,22 @@ On the map, the sign shows the address, the tower sends signals, the storm sign 
 
 ---
 
-## 8. Mines: Storage and Archives (New)
+## 8. Mines: Storage and Archives
 
 **Problem:** The mine is full, so nobody can work.
 **After this module the player can** see how much disk space and memory is left, find what fills the disk, and pack files into one small archive.
-**Shell support:** `gzip`, `gunzip` and `file` are ready. `df`, `du`, `free` and `tar`: **Simulate**. The disk of the mine has a fixed size, so `df` really shows more free space after the player packs or deletes something.
+**Shell support:** Built. `gzip`, `gunzip` and `file` are ready, and the game adds `df`, `du`, `free`, `tar` and a better `sort -h`. The disk of the mine holds only 4 MB. Files really fill it: a full disk refuses new files, and `df` shows more free space after the player packs or deletes something.
 
 The Mines are a small rocky island, away from the rest of the world. There is no road: a boat goes there from the Harbour. The place opens after the Harbour and is the last one, so Mira says goodbye here. The boat then waits at the Harbour.
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|
-| 1. How much room is left? | `df`, `df -h` | A disk has a size. `-h` shows sizes that people can read, such as `K`, `M` and `G`. | Write on the board how full the mine is |
-| 2. What fills the mine? | `du -sh directory`, `du -sh *`, `du -sh * \| sort -h` | `df` looks at the whole disk, `du` looks at directories | Find the largest tunnel, and remove the rubbish in it |
-| 3. Memory is not storage | `free -h` | Memory is for running programs, the disk is for files. What is "available" matters, not what is "free". | Write down how much memory is available, so the drill can start |
+| 1. How much room is left? | `df`, `df -h`, `df -h .` | A disk has a size. `-h` shows sizes that people can read, such as `K`, `M` and `G`. | Write on the board how full the mine is |
+| 2. What fills the mine? | `du -sh directory`, `du -sh *`, `du -sh * \| sort -h` | `df` looks at the whole disk, `du` looks at directories | Find the largest tunnel, and remove only the rubbish in it |
+| 3. Memory is not storage | `free`, `free -h` | Memory is for running programs, the disk is for files. What is "available" matters, not what is "free". | Write down how much memory is available, so the drill can start |
 | 4. Press the coal | `gzip file`, `gunzip file.gz`, `ls -lh` | Making a file smaller, and getting it back. The original is replaced. | Compress the largest report |
 | 5. Open the old chest | `file name`, `tar -tf archive`, `tar -xzf archive` | What a file really is, looking inside an archive, and unpacking it | Find out what a file without an ending is, and unpack the old map from it |
-| 6. Pack the cart | `tar -czf archive.tar.gz directory` | Many files become one small file. The new name comes first. | Pack a whole tunnel into one archive, and check what is in it |
+| 6. Pack the cart | `tar -czf archive.tar.gz directory` | Many files become one small file. The new name comes first. | Pack the old tools for the museum into one archive, and check what is in it |
 | 7. Room to breathe | Final task | | Find the largest tunnel, pack it, check the archive, delete the original, and show that the mine has room again |
 
 On the map, lamps light up deeper in the mine after each stage: the board shows the space, a tunnel is cleared, the drill turns, the coal press works, the old chest opens, the cart is loaded, and at the end the lift runs and the crystals shine.

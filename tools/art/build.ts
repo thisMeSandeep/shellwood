@@ -10,6 +10,7 @@ import { factoryGround, factoryImages } from "./factory.ts";
 import { harbourGround, harbourImages } from "./harbour.ts";
 import { libraryGround, libraryImages } from "./library.ts";
 import { markerImages } from "./markers.ts";
+import { minesGround, minesImages } from "./mines.ts";
 import { natureImages } from "./nature.ts";
 import { powerGround, powerImages } from "./power.ts";
 import { smallImages } from "./small.ts";
@@ -21,7 +22,7 @@ const out = new URL("../../public/images/", import.meta.url);
 mkdirSync(out, { recursive: true });
 const save = (name: string, image: Canvas) => writeFileSync(new URL(`${name}.png`, out), image.toPng());
 
-const objectImages = { ...natureImages(), ...smallImages(), ...buildingImages(), ...workshopImages(), ...libraryImages(), ...factoryImages(), ...castleImages(), ...powerImages(), ...harbourImages() };
+const objectImages = { ...natureImages(), ...smallImages(), ...buildingImages(), ...workshopImages(), ...libraryImages(), ...factoryImages(), ...castleImages(), ...powerImages(), ...harbourImages(), ...minesImages() };
 for (const [name, image] of Object.entries({ ...objectImages, ...markerImages(), ...characterSheets(), ...storyImages() })) save(name, image);
 
 save("world", world());
@@ -33,6 +34,7 @@ save("factory-ground", factoryGround());
 save("castle-ground", castleGround());
 save("power-ground", powerGround());
 save("harbour-ground", harbourGround());
+save("mines-ground", minesGround());
 
 // A still picture of the whole village, used behind the start screen.
 const scene = new Canvas(ground.width, ground.height);

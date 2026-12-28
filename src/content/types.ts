@@ -1,6 +1,7 @@
 import type { Point } from "../map/path.ts";
 import type { Network } from "../shell/network.ts";
 import type { Key, Programs } from "../shell/processes.ts";
+import type { Disk } from "../shell/storageCommands.ts";
 
 export interface Stage {
   id: string; // never change after release; saved progress uses it
@@ -16,6 +17,8 @@ export interface Stage {
   programs?: Programs; // what is running, and what the scripts do
   network?: Network; // the other computers
   history?: string[]; // commands that somebody typed here before the player
+  disk?: Disk; // a small disk that can become full
+  archives?: Record<string, Record<string, string>>; // packed files, and what is in them
   learn: { lines: string[]; example?: Example; recap?: { command: string; meaning: string }[] };
   practice?: { startDirectory: string; steps: PracticeStep[] };
   task: {
@@ -56,6 +59,8 @@ export type Check =
   | { type: "currentDirectory"; path: string }
   | { type: "exists"; path: string; kind: "file" | "directory" }
   | { type: "missing"; path: string }
+  /** Looks into a tar archive. Every name must be in it. */
+  | { type: "archive"; path: string; includes: string[] }
   | { type: "fileContains"; path: string; text: string }
   /** Looks at a file, here or on another computer. Spaces and empty lines at its start and end do not matter. */
   | { type: "file"; on?: string; path: string; includes?: string[]; excludes?: string[]; exactly?: string }

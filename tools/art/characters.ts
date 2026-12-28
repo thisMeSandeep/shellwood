@@ -324,6 +324,26 @@ const pirate: Outfit = {
     if (d === "down") { c.rect(mid - 2, y - 3, 5, 3, "#fffaf0"); c.rect(mid - 1, y, 3, 1, "#fffaf0"); c.set(mid - 1, y - 2, hat); c.set(mid + 1, y - 2, hat); c.box(cx + 2, y + 9, 5, 4, "#2a2430", "#2a2430"); c.line(cx + 2, y + 9, cx - 5, y + 5, "#2a2430"); }
   },
 };
+const miner: Outfit = {
+  top: ["#a33b24", "#cf5a34", "#ea8354"], legs: ["#3f5877", "#2f445f"], boots: ["#2b1a12", "#5a3a22"], collar: ["#d8a83c", "#f3d67a"], scarf: true,
+  onClothes(c, d, y) {
+    // Blue overalls with two straps, and coal dust on the knees
+    const [cloth, shade, light] = ["#48678a", "#32496a", "#6b8cb0"];
+    if (d === "down") { c.rect(cx - 5, y + 6, 10, 7, cloth); for (const x of [cx - 4, cx + 2]) c.rect(x, y + 1, 2, 5, cloth); c.rect(cx - 5, y + 6, 10, 1, light); c.set(cx - 3, y + 7, GOLD); c.set(cx + 2, y + 7, GOLD); c.rect(cx - 2, y + 9, 4, 3, shade); }
+    if (d === "right") { c.rect(cx - 4, y + 6, 8, 7, cloth); c.rect(cx, y + 1, 2, 5, cloth); c.rect(cx - 4, y + 6, 8, 1, light); c.rect(cx - 4, y + 7, 1, 6, shade); }
+    if (d === "up") { c.rect(cx - 5, y + 7, 10, 6, cloth); c.line(cx - 4, y + 1, cx + 2, y + 7, cloth, 2); c.line(cx + 3, y + 1, cx - 3, y + 7, cloth, 2); c.rect(cx - 5, y + 12, 10, 1, shade); }
+  },
+  onHead(c, d, y) {
+    // A steel helmet with a lamp
+    const [dark, middle, light] = ["#5d4a3c", "#8a6e56", "#b89a7a"];
+    c.rows(cx - 11, y - 3, d === "right"
+      ? ["......llmmmm..........", "....lllmmmmmmm........", "...llmmmmmmmmmmm......", "..llmmmmmmmmmmmmm.....", "..lmmmmmmmmmmmmmm.....", "..mmmmmmmmmmmmmmmmm...", ".dddddddddddddddddddd."]
+      : [".......llmmmmm........", ".....lllmmmmmmmm......", "....llmmmmmmmmmmm.....", "...llmmmmmmmmmmmmm....", "...lmmmmmmmmmmmmmm....", "..mmmmmmmmmmmmmmmmmm..", ".dddddddddddddddddddd."], { d: dark, m: middle, l: light });
+    if (d === "down") { c.ellipse(cx - 0.5, y - 1, 3.4, 3.4, INK); c.ellipse(cx - 0.5, y - 1, 2.6, 2.6, "#fdf0a8"); c.set(cx - 1, y - 2, "#ffffff"); }
+    if (d === "right") { c.box(cx + 4, y - 3, 5, 5, "#fdf0a8", INK); c.rect(cx + 7, y - 2, 1, 3, "#ffffff"); }
+    if (d === "up") c.rect(cx - 6, y + 1, 12, 1, dark);
+  },
+};
 const inventor: Outfit = {
   top: ["#aeb8bd", "#dde3e4", "#f7f9f8"], legs: ["#4c5563", "#39414d"], boots: ["#5a3a22", "#8d5c30"], collar: ["#cbd3d6", "#f7f9f8"], scarf: false,
   onClothes(c, d, y) {
@@ -366,6 +386,7 @@ export const characterSheets = (): Record<string, Canvas> => ({
   "outfit-knight": outfitSheet(knight),
   "outfit-inventor": outfitSheet(inventor),
   "outfit-pirate": outfitSheet(pirate),
+  "outfit-miner": outfitSheet(miner),
   mira: wholeSheet(
     { hair: ["#9a8d92", "#c9bdbd", "#eee6e0"], skin: ["#d79a6e", "#f6d0a8", "#ec9f80"], eyes: "#3d6b3c", longHair: true, bun: "#d9573d" },
     { top: ["#4a6b2c", "#6f9440", "#9bbb5d"], legs: ["#5c4632", "#47361f"], boots: brownBoots, collar: ["#e3cda3", "#f8ecd0"], scarf: true, dress: true },

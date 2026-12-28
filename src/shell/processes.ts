@@ -207,17 +207,23 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
     return ok(["    PID TTY          TIME CMD", ...rows.map((p) => `${String(p.pid).padStart(7)} ${tty(p)} ${long(p.seconds)} ${p.name}`)].join("\n") + "\n");
   };
 
+  /** In MiB. Linux keeps files in most of the unused memory, and gives it back when a program needs it. */
+  const memory = () => {
+    const total = 1000, used = Math.round(table.reduce((sum, p) => sum + p.memory * 10, 0)), free = Math.round((total - used) * 0.1), cache = total - used - free;
+    return { total, used, free, cache, available: free + Math.round(cache * 0.85) };
+  };
+
   const top = (beat = 0): string => {
     const now = new Date(), rows = listed(self("top", "top"));
     // The numbers move a little, as they do on a real computer
     const cpu = new Map(rows.map((p) => [p, p.paused ? 0 : Math.min(99.9, p.cpu * (1 + Math.sin(beat * 2.1 + p.pid) * 0.03))]));
-    const used = Math.min(99, [...cpu.values()].reduce((sum, n) => sum + n, 0)), memory = rows.reduce((sum, p) => sum + p.memory, 0);
+    const used = Math.min(99, [...cpu.values()].reduce((sum, n) => sum + n, 0)), { total, used: full, free, cache } = memory();
     const count = (letter: string) => String(rows.filter((p) => status(p) === letter).length).padStart(3);
     return [
       `top - ${clock(now)}:${two(now.getSeconds())} up 3 days,  1 user,  load average: ${(used / 100 + 0.04).toFixed(2)}`,
       `Tasks: ${String(rows.length).padStart(3)} total, ${count("R")} running, ${count("S")} sleeping, ${count("T")} stopped`,
       `%Cpu(s): ${used.toFixed(1).padStart(4)} us, ${(100 - used).toFixed(1).padStart(4)} id`,
-      `MiB Mem : 1000.0 total, ${(1000 - memory * 10).toFixed(1)} free, ${(memory * 10).toFixed(1)} used`,
+      `MiB Mem : ${total}.0 total, ${free}.0 free, ${full}.0 used, ${cache}.0 cache`,
       "",
       "    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND",
       ...rows.sort((a, b) => cpu.get(b)! - cpu.get(a)! || a.pid - b.pid).map((p) => [
@@ -441,6 +447,7 @@ export function createProcesses(guard: Guard, raw: InMemoryFs, programs: Program
     ],
     run,
     save,
+    memory,
     /** $! is the PID of the newest background job, and $$ is the shell itself. */
     fillIn: (text: string) => text.replace(/'[^']*'|\$[!$]/g, (found) => (found === "$!" ? lastBackground : found === "$$" ? String(SHELL_PID) : found)),
     /** Returns false if no program is in front. */

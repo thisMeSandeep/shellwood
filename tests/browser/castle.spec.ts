@@ -36,7 +36,7 @@ test("the last two stages of the castle, until the flags go up", async ({ page }
   await shot(page, "castle-night");
   await page.getByRole("button", { name: "To the world map" }).click();
   await expect(page.getByRole("heading", { name: "Power Station: Processes" })).toBeVisible();
-  await expect(page.locator(".world-clouds")).toHaveCount(2);
+  await expect(page.locator(".world-clouds")).toHaveCount(3);
   await page.getByRole("button", { name: "Shop", exact: true }).click();
   await page.locator(".shop-item", { hasText: "Knight" }).click();
   await expect(page.getByRole("button", { name: "Buy for 400" })).toBeVisible();

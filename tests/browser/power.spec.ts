@@ -45,7 +45,7 @@ test("the last two stages of the power station, until the lights are steady", as
   await shot(page, "power-night");
   await page.getByRole("button", { name: "To the world map" }).click();
   await expect(page.getByRole("heading", { name: "Harbour: Networking" })).toBeVisible();
-  await expect(page.locator(".world-clouds")).toHaveCount(1);
+  await expect(page.locator(".world-clouds")).toHaveCount(2);
   await page.getByRole("button", { name: "Shop", exact: true }).click();
   await page.locator(".shop-item", { hasText: "Inventor" }).click();
   await expect(page.getByRole("button", { name: "Buy for 450" })).toBeVisible();

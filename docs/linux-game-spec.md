@@ -10,7 +10,7 @@ A free 2D browser game for learning Linux commands. Each module is a place on a 
 
 ### In version 1
 
-- World map with 7 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 8 stages), the **Library** (Reading and Searching, 8 stages), the **Factory** (Pipes and Text, 9 stages), the **Castle** (Permissions, 6 stages), the **Power Station** (Processes, 8 stages) and the **Harbour** (Networking, 6 stages) can all be played.
+- World map with 8 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 8 stages), the **Library** (Reading and Searching, 8 stages), the **Factory** (Pipes and Text, 9 stages), the **Castle** (Permissions, 6 stages), the **Power Station** (Processes, 8 stages), the **Harbour** (Networking, 6 stages) and the **Mines** (Storage and Archives, 7 stages) can all be played.
 - An ending: when all places are finished, Mira says goodbye on the world map and shows the title, level and stars.
 - A place opens when the place before it is finished. Clouds cover the places that are not open.
 - Each place has its own map, which changes after every finished stage.
@@ -45,6 +45,9 @@ The theme is **exploration**. The player is a new explorer who arrives in a land
 | 5 | Castle | Permissions | People cannot open the rooms they need |
 | 6 | Power Station | Processes | Some machines will not stop |
 | 7 | Harbour | Networking | Ships cannot contact other harbours |
+| 8 | Mines | Storage and Archives | The mine is full, so nobody can work |
+
+The Mines are on their own small island. No road goes there, only a boat from the Harbour.
 
 - The world map shows both names, such as "Village: Navigation". All places are playable in version 1.
 - One guide character, **Mira**, speaks in every stage. She is friendly, patient and brief.
@@ -270,7 +273,7 @@ These points were checked by running version 3.6.5.
    }
    ```
 
-2. **The browser build imports `node:zlib`**, which does not exist in a browser, so bundling fails. Alias `node:zlib` to a small local file that exports `gunzipSync`, `gzipSync` and `constants`, where the functions throw an "unavailable" error. The game does not use compression.
+2. **The browser build imports `node:zlib`**, which does not exist in a browser, so bundling fails. Alias `node:zlib` to a small local file that exports `gunzipSync`, `gzipSync` and `constants`. `src/shell/zlib.ts` does this with the small library `fflate`, so `gzip` and `gunzip` are real.
 3. **`man` does not exist.** Add it with `defineCommand`. `man ls` should print the same text as `ls --help`.
 4. **`whoami` prints `user`.** Override it with `defineCommand` to print `player`.
 5. **Permissions are saved but never used**, and `groups`, `chown` and `sudo` do not exist. `src/shell/permissions.ts` puts a guard around the file system, so every command obeys owners and permissions. `src/shell/castleCommands.ts` adds the missing commands and shows the real owners in `ls -l`.
@@ -283,7 +286,8 @@ These points were checked by running version 3.6.5.
 7. **`!!` and aliases do nothing.** `src/shell/lines.ts` puts the earlier command or the long command into the line before it runs. A stage can give the shell older commands in `history`.
 8. **Every variable reaches every program**, because the shell starts again for each line. `gameShell.ts` remembers which variables were exported and passes only those. A script that starts with `./` runs as `bash ./script`, because the library would show it all variables. If there is a `~/.bashrc`, the shell reads it before the first command.
 9. **`less`, `nano`, `whatis`, `apropos`, `who` and `wget` do not exist.** `helpCommands.ts`, `processes.ts` and `network.ts` add them. `less` and `nano` only work as the last command of a line.
-10. **Size:** the shell adds about 380 KB compressed. Load it only when a stage opens.
+10. **Disks have no size, and `df`, `du`, `free` and `tar` do not exist.** `storageCommands.ts` and `tar.ts` add them. A stage can give a directory its own disk with a fixed size. `permissions.ts` then refuses a file that does not fit, with "No space left on device". `sort -h` ignores the letter of a size when a name follows it, so the game has its own version.
+11. **Size:** the shell adds about 380 KB compressed. Load it only when a stage opens.
 
 Set `HOME` to `/home/player`.
 
@@ -324,6 +328,8 @@ interface Stage {
   locks?: Record<string, string>; // absolute path -> "owner:group rw-r--r--"
   programs?: Programs; // the processes that are running, and what each script does
   network?: Network; // the other computers, with their addresses, pages and files
+  disk?: { mount: string; size: number }; // this directory is a disk of its own, with so many bytes
+  archives?: Record<string, Record<string, string>>; // absolute path of a .tar.gz -> the files in it
   history?: string[]; // commands that somebody typed here before the player
   learn: { lines: string[]; example?: { command: string; output: string; directory?: string } };
   practice?: { startDirectory: string; steps: PracticeStep[] };
@@ -358,6 +364,7 @@ type Check =
   | { type: "missing"; path: string }
   | { type: "fileContains"; path: string; text: string }
   | { type: "commandOutput"; commandName: string; includes: string }
+  | { type: "archive"; path: string; includes: string[] } // a tar archive that holds at least these names
   | { type: "process"; name: string; running: boolean; background?: boolean }
   | { type: "key"; key: "Ctrl+C" | "Ctrl+Z" | "q"; program: string } // the key that ended or paused a program
   | { type: "lock"; path: string; owner?: string; letters?: string } // "?" in letters stands for any letter
@@ -426,7 +433,7 @@ Save the best star result.
 | 17 to 27 | Trailblazer |
 | 28 and above | Master Explorer |
 
-- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. Perfect play in all seven places gives 10,000 points (level 41, Master Explorer) and 4,245 coins.
+- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. Perfect play in all eight places gives 12,200 points (level 49, Master Explorer) and 5,180 coins.
 - Show a short message with sound when the title changes.
 - Points never decrease. Coins decrease only through the shop.
 
@@ -448,6 +455,7 @@ Save the best star result.
 | Knight | Outfit | 400, on sale after the Castle is finished |
 | Inventor | Outfit | 450, on sale after the Power Station is finished |
 | Pirate | Outfit | 500, on sale after the Harbour is finished |
+| Miner | Outfit | 550, on sale after the Mines are finished |
 
 - Both free characters are owned from the start, so the player can switch between them.
 - Every outfit works with every character.
@@ -455,7 +463,7 @@ Save the best star result.
 - Show a preview before purchase and ask for confirmation.
 - If the player has too few coins, disable the button and show how many more are needed.
 - A bought item is put on at once.
-- All items cost 3,050 coins, and the seven places pay at most 4,245.
+- All items cost 3,600 coins, and the eight places pay at most 5,180.
 
 ## 8. Saved data
 
@@ -635,7 +643,7 @@ After stage 5, Mira says: "You found it. You can now find your way anywhere in t
 - Every outfit has one sheet that fits every character, except Traveller Clothes, which have a colour for each character. All sheets must use the same frame size, order and position.
 - Animations: idle and walk in 4 directions. For celebrate, move the idle image up and down in code.
 - The shop and character screens show the same sprite sheets as layered images with CSS, not PixiJS.
-- Version 1 has 4 character sheets, 13 outfit sheets, 1 guide, 1 world map and 7 place map backgrounds.
+- Version 1 has 4 character sheets, 14 outfit sheets, 1 guide, 1 world map and 8 place map backgrounds.
 - The place map also needs separate images for its trees, buildings and lamps, plus small images for a leaf, bird, smoke and water movement. The lamp glow is made in code.
 - Draw all images in daylight, without lamp glow. The game adds night colours itself.
 - Use `image-rendering: pixelated` for sprites outside PixiJS, and scale sprites by whole numbers.
@@ -742,7 +750,7 @@ Play stages 1 to 5 after step 3, before spending time on art. If learning is not
 
 ## 15. Done when
 
-- A new player can create a character and finish all stages of the Village, the Workshop, the Library, the Factory, the Castle, the Power Station and the Harbour.
+- A new player can create a character and finish all stages of the Village, the Workshop, the Library, the Factory, the Castle, the Power Station, the Harbour and the Mines.
 - After a page refresh, name, progress, coins, inventory and selected outfit are unchanged.
 - Each task accepts different correct solutions, such as `cd village/market` or two separate `cd` commands.
 - Replaying a perfect stage gives no more coins. Replaying an imperfect stage can pay only the missing rewards.

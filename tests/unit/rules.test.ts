@@ -33,7 +33,7 @@ describe("rewards", () => {
     expect([1, 2, 7].map((n) => sum(earnedRewards(normal, perfect, n)))).toEqual([[100, 40], [125, 50], [250, 100]]);
     expect([1, 2, 7].map((n) => sum(earnedRewards(final, perfect, n)))).toEqual([[200, 100], [250, 125], [500, 250]]);
     const all = sum(places.flatMap((p, i) => p.stages.flatMap((s) => earnedRewards(s, perfect, i + 1))));
-    expect([all, levelFor(all[0]), titleFor(all[0])]).toEqual([[10000, 4245], 41, "Master Explorer"]);
+    expect([all, levelFor(all[0]), titleFor(all[0])]).toEqual([[12200, 5180], 49, "Master Explorer"]);
   });
   it("gives a title for each level", () => {
     expect([1, 2, 3, 6, 11, 17, 28].map((level) => titleFor((level - 1) * 250))).toEqual(["Newcomer", "Newcomer", "Traveller", "Explorer", "Pathfinder", "Trailblazer", "Master Explorer"]);
@@ -67,11 +67,12 @@ it("follows the clock", () => {
 it("opens a place when the place before it is finished", () => {
   const all = (stars: Record<string, number>) => Object.assign({}, ...places.map((p) => stageStates(p.stages.map((s) => s.id), stars)));
   const done = (count: number) => Object.fromEntries(places.slice(0, count).flatMap((p) => p.stages.map((s) => [s.id, 3])));
-  const statuses = (count: number) => [0, 1, 2, 3, 4, 5, 6].map((i) => placeStatus(places, i, all(done(count))));
-  expect(statuses(0)).toEqual(["open", "locked", "locked", "locked", "locked", "locked", "locked"]);
-  expect(statuses(1)).toEqual(["open", "open", "locked", "locked", "locked", "locked", "locked"]);
-  expect(statuses(2)).toEqual(["open", "open", "open", "locked", "locked", "locked", "locked"]);
-  expect(statuses(6)).toEqual(Array(7).fill("open"));
+  const statuses = (count: number) => places.map((_, i) => placeStatus(places, i, all(done(count))));
+  expect(statuses(0)).toEqual(["open", ...Array(7).fill("locked")]);
+  expect(statuses(1)).toEqual(["open", "open", ...Array(6).fill("locked")]);
+  expect(statuses(2)).toEqual(["open", "open", "open", ...Array(5).fill("locked")]);
+  expect(statuses(6)).toEqual([...Array(7).fill("open"), "locked"]);
+  expect(statuses(7)).toEqual(Array(8).fill("open"));
 });
 
 it("has the same places in the world and in the game", () => {

@@ -6,8 +6,8 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   resolve: {
-    // just-bash imports node:zlib, which browsers do not have. The game never compresses anything.
-    alias: { "node:zlib": fileURLToPath(new URL("./src/shell/zlibStub.ts", import.meta.url)) },
+    // just-bash imports node:zlib, which browsers do not have. This file does the same work for gzip and gunzip.
+    alias: { "node:zlib": fileURLToPath(new URL("./src/shell/zlib.ts", import.meta.url)) },
   },
   test: { include: ["tests/unit/**/*.test.ts"] },
 });

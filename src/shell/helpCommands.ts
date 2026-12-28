@@ -9,18 +9,18 @@ const about: Record<string, string> = {
   alias: "define or display aliases", apropos: "search the manual page names and descriptions", basename: "strip directory and suffix from filenames", bash: "GNU Bourne-Again SHell",
   bg: "run jobs in the background", cat: "concatenate files and print on the standard output", cd: "change the shell working directory", chgrp: "change group ownership",
   chmod: "change file mode bits", chown: "change file owner and group", clear: "clear the terminal screen", comm: "compare two sorted files line by line", cp: "copy files and directories",
-  curl: "transfer a URL", cut: "remove sections from each line of files", date: "print or set the system date and time", diff: "compare files line by line", du: "estimate file space usage",
+  curl: "transfer a URL", cut: "remove sections from each line of files", date: "print or set the system date and time", df: "report file system space usage", diff: "compare files line by line", du: "estimate file space usage",
   echo: "display a line of text", env: "run a program in a modified environment", export: "set export attribute for shell variables", fg: "move jobs to the foreground", file: "determine file type",
-  find: "search for files in a directory hierarchy", grep: "print lines that match patterns", groups: "print the groups a user is in", gunzip: "expand files", gzip: "compress files",
+  find: "search for files in a directory hierarchy", free: "display amount of free and used memory in the system", grep: "print lines that match patterns", groups: "print the groups a user is in", gunzip: "expand files", gzip: "compress files",
   head: "output the first part of files", history: "display the history list", hostname: "show or set the system's host name", ip: "show network devices and addresses", jobs: "display status of jobs",
   kill: "send a signal to a process", killall: "kill processes by name", less: "read a file one page at a time", ln: "make links between files", ls: "list directory contents",
   man: "an interface to the system reference manuals", mkdir: "make directories", mv: "move (rename) files", nano: "a small and friendly text editor", pgrep: "look up processes based on name",
   ping: "send a message to network hosts", pkill: "signal processes based on name", printenv: "print all or part of environment", ps: "report a snapshot of the current processes", pwd: "print name of current directory",
   rm: "remove files or directories", rmdir: "remove empty directories", scp: "secure file copy between computers", sed: "stream editor for filtering and transforming text", sleep: "delay for a specified amount of time",
   sort: "sort lines of text files", source: "execute commands from a file in the current shell", ssh: "remote login program", stat: "display file or file system status", sudo: "execute a command as another user",
-  tail: "output the last part of files", tee: "read from standard input and write to standard output and files", top: "display Linux processes", touch: "change file timestamps, or make empty files",
+  tail: "output the last part of files", tar: "an archiving utility", tee: "read from standard input and write to standard output and files", top: "display Linux processes", touch: "change file timestamps, or make empty files",
   tr: "translate or delete characters", uniq: "report or omit repeated lines", unalias: "remove aliases", wc: "print newline, word, and byte counts for each file", wget: "the non-interactive network downloader",
-  whatis: "display one-line manual page descriptions", which: "locate a command", who: "show who is logged on", whoami: "print the current user name",
+  whatis: "display one-line manual page descriptions", which: "locate a command", who: "show who is logged on", whoami: "print the current user name", zcat: "print the text of compressed files",
 };
 const row = (name: string) => `${`${name} (1)`.padEnd(16)} - ${about[name]}\n`;
 

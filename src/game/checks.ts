@@ -13,6 +13,10 @@ export async function checkPasses(check: Check, shell: GameShell, result: ShellR
       return (await shell.exists(check.path)) && (await shell.isDirectory(check.path)) === (check.kind === "directory");
     case "missing":
       return !(await shell.exists(check.path));
+    case "archive": {
+      const names = (await shell.archiveNames(check.path))?.map((name) => name.replace(/^\.\//, ""));
+      return Boolean(names && check.includes.every((name) => names.includes(name)));
+    }
     case "fileContains":
       return (await shell.exists(check.path)) && (await shell.readFile(check.path)).includes(check.text);
     case "lock": {

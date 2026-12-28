@@ -36,7 +36,7 @@ test("the last three stages of the factory, until the train is ready", async ({ 
   await shot(page, "factory-night");
   await page.getByRole("button", { name: "To the world map" }).click();
   await expect(page.getByRole("heading", { name: "Castle: Permissions" })).toBeVisible();
-  await expect(page.locator(".world-clouds")).toHaveCount(3);
+  await expect(page.locator(".world-clouds")).toHaveCount(4);
   await page.getByRole("button", { name: "Shop", exact: true }).click();
   await page.locator(".shop-item", { hasText: "Engineer" }).click();
   await expect(page.getByRole("button", { name: "Buy for 350" })).toBeVisible();

@@ -5,6 +5,8 @@ import { expandAliases, recall } from "./lines.ts";
 import { type LocalShell, type Network, type NetworkTools, connectNetwork } from "./network.ts";
 import { HOME, type Lock, guardFiles } from "./permissions.ts";
 import { type Key, type Programs, type ShellEvent, createProcesses, splitLine, today } from "./processes.ts";
+import { type Disk, storageCommands } from "./storageCommands.ts";
+import { packFiles, readTar } from "./tar.ts";
 
 export { HOME };
 
@@ -40,6 +42,8 @@ export interface GameShell {
   isDirectory(path: string): Promise<boolean>;
   readFile(path: string): Promise<string>;
   lockOf(path: string): Promise<Lock>;
+  /** The names in a tar archive, or null if the file is not one. */
+  archiveNames(path: string): Promise<string[] | null>;
   /** Names that could finish the last word of a command line. Directories end with "/". */
   complete(line: string): Promise<{ line: string; options: string[] }>;
   /** The shell of another computer in the network. */
@@ -56,6 +60,8 @@ export interface World {
   programs?: Programs;
   network?: Network;
   history?: string[]; // commands that somebody typed here before
+  disk?: Disk;
+  archives?: Record<string, Record<string, string>>; // packed files, and what is in them
 }
 
 export function createGameShell(files: Record<string, string>, startDirectory: string, world: World = {}): GameShell {
@@ -74,8 +80,8 @@ const inQuotes = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 
 /** The shell of one computer. */
 function createLocalShell(files: Record<string, string>, startDirectory: string, world: World, tools?: NetworkTools): LocalShell {
-  const raw = new InMemoryFs(files);
-  const guard = guardFiles(raw, world.locks);
+  const raw = new InMemoryFs({ ...files, ...Object.fromEntries(Object.entries(world.archives ?? {}).map(([path, inside]) => [path, packFiles(inside)])) });
+  const guard = guardFiles(raw, world.locks, world.disk);
   const processes = createProcesses(guard, raw, world.programs, tools?.live);
   const typed: string[] = [...(world.history ?? [])];
   /** "history 5" prints only the last 5 lines. */
@@ -96,7 +102,7 @@ function createLocalShell(files: Record<string, string>, startDirectory: string,
     return { stdout: "", stderr: "", exitCode: Number((context.env as unknown as Map<string, string>).get("?") ?? 0) };
   });
   const people = tools?.people ?? `player   tty1         ${today()} 09:00\n`;
-  const bash = new Bash({ fs: guard.fs, cwd: startDirectory, env: { HOME, USER: "player" }, customCommands: [...castleCommands(guard, raw), ...processes.commands, ...helpCommands(people), ...(tools?.commands ?? []), history, env("env"), env("printenv"), remember] });
+  const bash = new Bash({ fs: guard.fs, cwd: startDirectory, env: { HOME, USER: "player" }, customCommands: [...castleCommands(guard, raw), ...processes.commands, ...helpCommands(people), ...storageCommands(guard, raw, processes.memory, world.disk), ...(tools?.commands ?? []), history, env("env"), env("printenv"), remember] });
   void raw.chmod("/tmp", 0o777).catch(() => undefined); // everyone may use /tmp
   let cwd = startDirectory;
   // Each exec() starts fresh, so the variables (with PWD and OLDPWD) are carried to the next command.
@@ -123,7 +129,7 @@ function createLocalShell(files: Record<string, string>, startDirectory: string,
       const own = names.filter((n) => !exported.has(n) && !INTERNAL.has(n) && /^[A-Za-z_]\w*$/.test(n)).map((n) => `${n}=${inQuotes(variables[n])}`);
       const line = `${own.length ? `${own.join(";")};(exit ${code})\n` : ""}${command}${CHANGES.test(command) && !/\\$/.test(command) ? "\n__remember" : ""}`;
       const result = await bash.exec(line, { cwd, env: Object.fromEntries(names.filter((n) => exported.has(n) || n === "?").map((n) => [n, variables[n]])), signal: controller.signal });
-      const stderr = guard.explain(result.stderr), next = result.env.PWD ?? cwd;
+      const stderr = guard.explain(result.stderr).replace("<path> already exists", "the new file already exists"), next = result.env.PWD ?? cwd;
       if (next !== cwd && !(await guard.canEnter(next))) {
         return { command, stdout: result.stdout, stderr: `${stderr}bash: cd: ${command.match(/\bcd\s+([^\s;&|]+)/)?.[1] ?? next}: Permission denied\n`, exitCode: 1, cwd };
       }
@@ -132,6 +138,7 @@ function createLocalShell(files: Record<string, string>, startDirectory: string,
       if (controller.signal.aborted) return { command, stdout: result.stdout, stderr: "Command stopped.\n", exitCode: 130, cwd };
       return { command, stdout: result.stdout, stderr, exitCode: result.exitCode, cwd };
     } catch (error) {
+      if ((error as { code?: string }).code === "ENOSPC" || String(error).includes("ENOSPC")) return { command, stdout: "", stderr: "bash: write error: No space left on device\n", exitCode: 1, cwd };
       const stderr = controller.signal.aborted ? "Command stopped.\n" : `${error instanceof Error ? error.message : String(error)}\n`;
       return { command, stdout: "", stderr, exitCode: 130, cwd };
     } finally {
@@ -190,6 +197,7 @@ function createLocalShell(files: Record<string, string>, startDirectory: string,
     isDirectory,
     readFile: (path) => raw.readFile(path),
     lockOf: guard.lockOf,
+    archiveNames: async (path) => ((await raw.exists(path)) && !(await isDirectory(path)) ? (readTar(await raw.readFileBuffer(path))?.map((m) => m.name) ?? null) : null),
     async complete(line) {
       const word = line.match(/\S*$/)?.[0] ?? "";
       const slash = word.lastIndexOf("/") + 1;

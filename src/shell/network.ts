@@ -347,6 +347,7 @@ export function connectNetwork(network: Network, open: (name: string, tools: Net
     isDirectory: home.isDirectory,
     readFile: home.readFile,
     lockOf: home.lockOf,
+    archiveNames: home.archiveNames,
     complete: (line) => here().complete(line),
     on: (name) => shellOf(name),
   };

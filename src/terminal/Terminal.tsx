@@ -15,11 +15,21 @@ interface Props {
 /** Without a prompt, it is something that a background program said. */
 interface Entry { prompt?: string; command: string; recalled?: string; ran?: string; stdout: string; stderr: string; failed?: boolean; notice?: string }
 
+/** Very long output would make the page slow, so the terminal keeps only its last lines. */
+const lastLines = (text: string) => text.slice(-200_000).split("\n").slice(-1500).join("\n");
+
 /** On another computer, the prompt shows its name. */
 export function promptFor(cwd: string, plain?: boolean, host?: string): string {
   if (plain) return "$";
   const short = cwd === HOME || cwd.startsWith(`${HOME}/`) ? `~${cwd.slice(HOME.length)}` : cwd;
   return `player${host ? `@${host}` : ""}:${short}$`;
+}
+
+/** Writes the columns of a table with the smallest gaps. `left` is the only column after the first that begins at the left. */
+function align(table: string, left: number, without?: number): string {
+  const rows = table.trimEnd().split("\n").map((l) => l.trim().split(/\s+/).filter((_, i) => i !== without));
+  const widths = rows[0].map((_, i) => Math.max(...rows.map((r) => (r[i] ?? "").length)));
+  return `${rows.map((r) => r.map((cell, i) => (i === 0 || (left && i === left) ? cell.padEnd(widths[i]) : cell.padStart(widths[i]))).join(" ").trimEnd()).join("\n")}${table.endsWith("\n") ? "\n" : ""}`;
 }
 
 /** Makes wide output fit on a narrow screen. Help pages show each explanation below its option, so the columns do not break. */
@@ -30,17 +40,28 @@ function fitTable(command: string, text: string): string {
     return text.replace(/^(\S+ +\d+ +[\d.]+ +[\d.]+) +\d+ +\d+ \S+ +(\S+ +)\d\d:\d\d /gm, "$1 $2").replace(/ +VSZ +RSS TTY +STAT START/, " STAT")
       .replace(/^( +\d+ \S+ +)20   0 +\d+ +\d+ +\d+ (?=[RST] )/gm, "$1").replace("PR  NI    VIRT    RES    SHR ", "");
   }
+  // df and free keep all their numbers, with smaller gaps. Only "shared" is left out, because no stage explains it.
+  if (narrow && /(^|[\s;|&])(df|free)(\s|$)/.test(command)) {
+    return text.replace(/^(Filesystem .*\n)(\S+( +\d\S*){4} .*\n?)+/gm, (table) => align(table.replace("Available", "Avail").replace("Mounted on", "Mounted_on"), 5).replace("Mounted_on", "Mounted on"))
+      .replace(/^ +total .*\n(\w+: .*\n?)+/gm, (table) => align(table.replace(/^ +total/, "- total"), 0, 4).replace(/^-/, " "));
+  }
   // The lines of ping and ip lose what no stage explains
   if (narrow && /(^|[\s;|&])(ping|ip)(\s|$)/.test(command)) {
     return text.replace(/^(64 bytes from \S+) \([\d.]+\)(: icmp_seq=\d+) ttl=64/gm, "$1$2").replace(/(% packet loss), time \d+ms/g, "$1").replace(/> mtu \d+ state/g, "> state");
   }
-  if (isWideTable(command) && narrow) return text.replace(/^([-dl][rwx-]{9} .*?) {2}( +\d+ \w{3} [ \d]\d )/gm, "$1$2");
+  if (narrow && /(^|[\s;|&])tar\s/.test(command)) return text.replace(/^([-dl][rwx-]{9}) \S+\/\S+ /gm, "$1 "); // without the owner
+  // ls -l loses the gap that all its lines have before the size
+  if (isWideTable(command) && narrow) {
+    const gap = /^([-dl][rwx-]{9} .*?)( +)([\d.]+[KMG]? \w{3} [ \d]\d )/gm;
+    const extra = Math.min(...[...text.matchAll(gap)].map((m) => m[2].length - 1));
+    return text.replace(gap, (_, start: string, spaces: string, end: string) => start + spaces.slice(extra) + end);
+  }
   if (!/(^|[\s;|])man\s|--help/.test(command) || !narrow) return text;
   return text.replace(/^ *(-.*?\S) {2,}(\S.*)$/gm, "  $1\n      $2");
 }
 
 /** Some commands print wide lines. On a narrow screen they become smaller and stay whole. */
-export const isWideTable = (command: string): boolean => /\bls\s(.*\s)?-[a-zA-Z0-9]*l|(^|[\s;|&])(ps|top|jobs|fg|ping|ip|scp)(\s|$)/.test(command);
+export const isWideTable = (command: string): boolean => /\bls\s(.*\s)?-[a-zA-Z0-9]*l|(^|[\s;|&])(ps|top|jobs|fg|ping|ip|scp|df|free)(\s|$)|(^|[\s;|&])tar\s+-?[a-z]*v/.test(command);
 const tableClass = (command: string) => (isWideTable(command) ? "wide-table" : undefined);
 
 export function Terminal({ shell, plainPrompt, network, finished, onResult }: Props) {
@@ -80,7 +101,7 @@ export function Terminal({ shell, plainPrompt, network, finished, onResult }: Pr
     const result = await shell.run(command);
     if (result.recalled) history.current[history.current.length - 1] = result.recalled;
     setLive(null);
-    setEntries((old) => [...old, { prompt, command, recalled: result.recalled, ran: result.ran, stdout: result.stdout, stderr: result.stderr, failed: result.exitCode !== 0, notice: result.notice }]);
+    setEntries((old) => [...old, { prompt, command, recalled: result.recalled, ran: result.ran, stdout: lastLines(result.stdout), stderr: result.stderr, failed: result.exitCode !== 0, notice: result.notice }]);
     setCwd(result.cwd);
     setHost(result.host);
     setBusy(false);

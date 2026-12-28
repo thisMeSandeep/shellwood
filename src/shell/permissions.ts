@@ -1,5 +1,6 @@
 // Owners and permissions for the pretend file system. Every command goes through this guard.
 import type { IFileSystem, InMemoryFs } from "just-bash/browser";
+import { type Disk, blocksOf, usageOf } from "./storageCommands.ts";
 
 export const HOME = "/home/player";
 
@@ -24,14 +25,16 @@ export const toLetters = (mode: number): string => [...Array(9)].map((_, i) => (
 export const toMode = (letters: string): number => [...letters].reduce((mode, letter, i) => (letter === "-" ? mode : mode | (256 >> i)), 0);
 
 const parentOf = (path: string) => path.slice(0, path.lastIndexOf("/")) || "/";
-const problem = (code: "EACCES" | "EPERM", path: string) =>
-  Object.assign(new Error(`${code}: ${code === "EPERM" ? "operation not permitted" : "permission denied"}, open '${path}'`), { code });
+type Code = "EACCES" | "EPERM" | "ENOSPC";
+const reasons: Record<Code, string> = { EACCES: "Permission denied", EPERM: "Operation not permitted", ENOSPC: "No space left on device" };
+const problem = (code: Code, path: string) =>
+  Object.assign(new Error(`${code}: ${reasons[code].toLowerCase()}, open '${path}'`), { code });
 
-/** "locks" gives some paths an owner, a group and permissions: { "/home/player/a.txt": "rosa:cooks rw-r-----" }. */
-export function guardFiles(raw: InMemoryFs, locks: Record<string, string> = {}) {
+/** Nothing can be saved on a full "disk". "locks" gives some paths an owner, a group and permissions: { "/home/player/a.txt": "rosa:cooks rw-r-----" }. */
+export function guardFiles(raw: InMemoryFs, locks: Record<string, string> = {}, disk?: Disk) {
   const owners = new Map<string, { owner: string; group: string }>();
   let user = "player";
-  let refused: { path: string; code: "EACCES" | "EPERM" }[] = [];
+  let refused: { path: string; code: Code }[] = [];
 
   const clean = (path: string) => raw.resolvePath("/", path);
   const inside = (path: string) => raw.getAllPaths().filter((p) => p.startsWith(`${path}/`));
@@ -46,7 +49,7 @@ export function guardFiles(raw: InMemoryFs, locks: Record<string, string> = {}) 
     const { owner, group } = ownerOf(path);
     return (owner === user ? mode >> 6 : people[user].includes(group) ? mode >> 3 : mode) & 7;
   };
-  const refuse = (path: string, code: "EACCES" | "EPERM" = "EACCES") => { refused.push({ path, code }); return problem(code, path); };
+  const refuse = (path: string, code: Code = "EACCES") => { refused.push({ path, code }); return problem(code, path); };
   /** Every directory above a path must let the user through. */
   const reach = async (path: string) => {
     for (let at = parentOf(path); at !== "/"; at = parentOf(at)) if ((await raw.exists(at)) && !((await rights(at)) & RUN)) throw refuse(path);
@@ -62,6 +65,14 @@ export function guardFiles(raw: InMemoryFs, locks: Record<string, string> = {}) 
     if ((await raw.exists(parent)) && ((await rights(parent)) & (WRITE | RUN)) !== (WRITE | RUN)) throw refuse(path);
   };
   const needWrite = async (path: string) => { if (await raw.exists(path)) await need(path, WRITE); else await needParent(path); };
+  /** Stops a change if the disk has no room for this many bytes in "path". */
+  const needRoom = async (path: string, bytes: number, extra = 0) => {
+    if (!disk || !path.startsWith(`${disk.mount}/`)) return;
+    const old = (await raw.exists(path)) ? await raw.stat(path) : null, before = old && !old.isDirectory ? old.size : 0;
+    const grows = blocksOf({ isDirectory: false, size: bytes + extra * before }) - blocksOf({ isDirectory: false, size: before });
+    if (grows > 0 && (await usageOf(raw, disk.mount)) + grows > disk.size) throw refuse(path, "ENOSPC");
+  };
+  const lengthOf = (content: string | Uint8Array) => (typeof content === "string" ? new TextEncoder().encode(content).length : content.length);
   const created = async <T>(path: string, change: () => Promise<T>): Promise<T> => {
     const before = new Set(raw.getAllPaths());
     const result = await change();
@@ -76,10 +87,12 @@ export function guardFiles(raw: InMemoryFs, locks: Record<string, string> = {}) 
     async readFileBuffer(path) { await need(clean(path), READ); return raw.readFileBuffer(path); },
     async writeFile(path, content, options) {
       await needWrite(clean(path));
+      await needRoom(clean(path), lengthOf(content));
       return created(clean(path), () => raw.writeFile(path, typeof content === "string" ? explain(content) : content, options));
     },
     async appendFile(path, content, options) {
       await needWrite(clean(path));
+      await needRoom(clean(path), lengthOf(content), 1);
       return created(clean(path), () => raw.appendFile(path, typeof content === "string" ? explain(content) : content, options));
     },
     async exists(path) { try { await reach(clean(path)); } catch { return false; } return raw.exists(path); },
@@ -101,6 +114,7 @@ export function guardFiles(raw: InMemoryFs, locks: Record<string, string> = {}) 
       const source = clean(from), target = clean(to);
       for (const p of [source, ...inside(source)]) await need(p, READ);
       await needWrite(target);
+      await needRoom(target, await usageOf(raw, source));
       return created(target, () => raw.cp(from, to, options));
     },
     async mv(from, to) {
@@ -132,11 +146,11 @@ export function guardFiles(raw: InMemoryFs, locks: Record<string, string> = {}) 
   function explain(text: string): string {
     if (refused.length === 0) return text;
     return text.split("\n").map((line) => {
-      const plain = line.replace(/EACCES: permission denied, \w+ '[^']*'/, "Permission denied").replace(/EPERM: operation not permitted, \w+ '[^']*'/, "Operation not permitted");
+      const plain = line.replace(/EACCES: permission denied, \w+ '[^']*'/, "Permission denied").replace(/EPERM: operation not permitted, \w+ '[^']*'/, "Operation not permitted").replace(/ENOSPC: no space left on device, \w+ '[^']*'/, "No space left on device");
       const name = plain.match(/^[\w.-]+: (?:cannot \w+ )?'?(.+?)'?: No such file or directory$/)?.[1];
       const reason = name && refused.find((r) => r.path === clean(name) || r.path.endsWith(`/${name.replace(/^(\.\.?\/)+|\/$/g, "")}`));
       if (!reason) return plain;
-      return reason.code === "EPERM" ? plain.replace("cannot access", "changing permissions of").replace("No such file or directory", "Operation not permitted") : plain.replace("No such file or directory", "Permission denied");
+      return reason.code === "EPERM" ? plain.replace("cannot access", "changing permissions of").replace("No such file or directory", reasons.EPERM) : plain.replace("No such file or directory", reasons[reason.code]);
     }).join("\n");
   }
 

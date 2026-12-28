@@ -40,7 +40,7 @@ test("the last three stages of the workshop, until the clouds clear", async ({ p
   await shot(page, "workshop-finished");
   await page.getByRole("button", { name: "To the world map" }).click();
   await expect(page.getByRole("heading", { name: "Library: Reading and Searching" })).toBeVisible();
-  await expect(page.locator(".world-clouds")).toHaveCount(5);
+  await expect(page.locator(".world-clouds")).toHaveCount(6);
   await expect(page.getByText("0 of 8 stages complete")).toBeVisible(); // the library is open
   await page.waitForTimeout(900);
   await shot(page, "world-clearing");

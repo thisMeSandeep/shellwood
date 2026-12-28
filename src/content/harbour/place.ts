@@ -23,5 +23,5 @@ export const harbour: Place = {
     "/home/player/harbour/cargo": { label: "cargo", at: stagePositions["net-scp"] },
     "/home/player/harbour/office": { label: "office", at: stagePositions["net-connect"] },
   },
-  finishedLine: "Listen, {name}! Ships are calling from the north, the east and the west. The harbour is awake, and with it the whole island.",
+  finishedLine: "Listen, {name}! Ships are calling from the north, the east and the west. The whole island is awake! And do you see the little boat? It goes to the Mines, where they need you too.",
 };

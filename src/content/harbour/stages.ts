@@ -64,7 +64,7 @@ export const harbourStages: Stage[] = [
     command: "hostname, ip addr",
     kind: "normal",
     mapPosition: stagePositions["net-name"],
-    storyLine: "Smell the sea, {name}! This is the harbour, our last place. Ships cannot find us, because nobody remembers our address. Let's start with that.",
+    storyLine: "Smell the sea, {name}! This is the harbour. Ships cannot find us, because nobody remembers our address. Let's start with that.",
     learn: {
       lines: [
         "A network is a group of computers that can talk to each other. Every computer in it has a name and an address.",
@@ -333,7 +333,7 @@ export const harbourStages: Stage[] = [
     command: "final task",
     kind: "final",
     mapPosition: stagePositions["net-connect"],
-    storyLine: "A storm passed last night, and one harbour is silent again. This is the last problem on the whole island, {name}. I will not give you any commands. You do not need them any more.",
+    storyLine: "A storm passed last night, and one harbour is silent again. This is the last problem on the big island, {name}. I will not give you any commands. You do not need them any more.",
     closingLine: "All harbours answer. You did it, {name}! I showed you a few commands, but you repaired this island.",
     network: networkWith({
       lighthouse: {

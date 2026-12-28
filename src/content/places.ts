@@ -5,9 +5,10 @@ export interface WorldPlace {
   problem: string;
   x: number; // art pixels on the world map, at the bottom centre of the building
   y: number;
+  byBoat?: boolean; // on its own island, without a road
 }
 
-export const WORLD_WIDTH = 480;
+export const WORLD_WIDTH = 560;
 export const WORLD_HEIGHT = 300;
 
 export const worldPlaces: WorldPlace[] = [
@@ -18,4 +19,5 @@ export const worldPlaces: WorldPlace[] = [
   { id: "castle", name: "Castle", module: "Permissions", x: 272, y: 180, problem: "People cannot open the rooms they need." },
   { id: "power-station", name: "Power Station", module: "Processes", x: 336, y: 96, problem: "Some machines will not stop." },
   { id: "harbour", name: "Harbour", module: "Networking", x: 396, y: 206, problem: "Ships cannot contact other harbours." },
+  { id: "mines", name: "Mines", module: "Storage and Archives", x: 494, y: 132, byBoat: true, problem: "The mine is full, so nobody can work." },
 ];

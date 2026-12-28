@@ -30,12 +30,12 @@ for (const [from, to] of [[0, 2], [2, 4]]) test(`stages ${from + 1} and ${to} of
   check();
 });
 
-test("the last two stages of the harbour, and the end of the game", async ({ page }) => {
+test("the last two stages of the harbour open the way to the mines", async ({ page }) => {
   const check = watch(page);
-  await startWith(page, [...before, ...ids.slice(0, 4)], 9250, 400);
+  await startWith(page, [...before, ...ids.slice(0, 4)]);
   await page.getByRole("button", { name: "Enter", exact: true }).click();
   await playStages(page, harbour, harbour.stages.slice(4));
-  await expect(page.getByText("Ships are calling from the north")).toBeVisible();
+  await expect(page.getByText("do you see the little boat?")).toBeVisible();
   await page.waitForTimeout(2200);
   await shot(page, "harbour-finished");
   await page.getByRole("button", { name: "Settings" }).click();
@@ -44,18 +44,10 @@ test("the last two stages of the harbour, and the end of the game", async ({ pag
   await page.waitForTimeout(400);
   await shot(page, "harbour-night");
   await page.getByRole("button", { name: "To the world map" }).click();
-  await expect(page.locator(".world-clouds")).toHaveCount(0);
-  await expect(page.getByText("every road is open")).toBeVisible();
-  await shot(page, "farewell-first");
-  for (let n = 0; n < 3; n++) await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByText("Master Explorer, level 41: 50 stages and 54 of 150 stars")).toBeVisible();
-  await shot(page, "farewell-last");
-  await page.getByRole("button", { name: "Goodbye, Mira" }).click();
-  await expect(page.getByRole("heading", { name: "Harbour: Networking" })).toBeVisible();
-  await page.getByRole("button", { name: "Shop", exact: true }).click();
-  await page.locator(".shop-item", { hasText: "Pirate" }).click();
-  await expect(page.getByRole("button", { name: "Buy for 500" })).toBeVisible();
-  await shot(page, "shop-pirate");
+  await expect(page.locator(".world-clouds")).toHaveCSS("opacity", "0"); // the clouds drift away
+  await expect(page.getByRole("heading", { name: "Mines: Storage and Archives" })).toBeVisible();
+  await expect(page.getByText("The mine is full, so nobody can work.")).toBeVisible();
+  await shot(page, "world-mines-open");
   check();
 });
 
