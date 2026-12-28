@@ -19,6 +19,7 @@ export interface ShellResult {
   notice?: string; // news about background jobs
   host?: string; // the other computer where the player is now
   recalled?: string; // the whole command, if the player used !! or !5
+  ran?: string; // what really ran, if the player used an alias, !! or !5
   saved?: boolean; // the player saved a file in nano
 }
 
@@ -154,9 +155,10 @@ function createLocalShell(files: Record<string, string>, startDirectory: string,
       if ("problem" in found) return { command, stdout: "", stderr: found.problem, exitCode: 1, cwd, notice: processes.takeNotices() };
       typed.push(found.line);
       const aliases = Object.fromEntries(Object.entries(variables).filter(([name]) => name.startsWith("BASH_ALIAS_")).map(([name, text]) => [name.slice(11), text]));
-      const line = processes.fillIn(expandAliases(found.line, aliases)), parts = splitLine(line);
+      const full = expandAliases(found.line, aliases), line = processes.fillIn(full), parts = splitLine(line);
       const result: ShellResult = { command, stdout: "", stderr: "", exitCode: 0, cwd };
       if (found.line !== command) result.recalled = found.line;
+      if (full !== command) result.ran = full;
       // Only lines that start or move programs are read in parts. The library reads all others in one piece.
       if (!parts?.some((p) => p.end === "&" || MOVES.test(p.text))) Object.assign(result, await exec(line), { command });
       else for (const [i, part] of parts.entries()) {

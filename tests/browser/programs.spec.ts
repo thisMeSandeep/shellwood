@@ -93,3 +93,15 @@ test("an earlier command is shown before it runs, and wget is not red", async ({
   await expect(page.getByLabel("Command", { exact: true })).toHaveValue("wc -l office/workers.txt");
   await shot(page, "history");
 });
+
+test("a short name prints the same table as the long command", async ({ page }) => {
+  await practise(page, "pow-alias");
+  await type(page, "ps aux --sort=-%cpu");
+  await type(page, "alias busy='ps aux --sort=-%cpu'");
+  await type(page, "busy");
+  const tables = page.getByRole("log").locator("pre.wide-table");
+  await expect(tables).toHaveCount(2);
+  const [long, short] = (await tables.allTextContents()).map((t) => t.split("\n").filter((l) => !l.includes("ps aux")).join("\n"));
+  expect(short).toBe(long);
+  await shot(page, "alias-table");
+});

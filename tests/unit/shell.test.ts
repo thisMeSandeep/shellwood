@@ -329,7 +329,7 @@ describe("earlier commands, short names and variables", () => {
   });
   it("knows aliases at the start of every command, and forgets them", async () => {
     const shell = world({ [`${h}/.bashrc`]: "alias la='ls -a'\nexport TEAM=blue\nMINE=yes\n" });
-    expect(await out(shell, "la")).toContain(".bashrc");
+    expect(await shell.run("la")).toMatchObject({ command: "la", ran: "ls -a", stdout: expect.stringContaining(".bashrc") });
     await shell.run("alias ls='ls -r' say=echo");
     expect(await out(shell, "say ls; true && ls|cat")).toBe("ls\na.txt\n");
     expect(await out(shell, "echo '; la' \"| la\"")).toBe("; la | la\n");

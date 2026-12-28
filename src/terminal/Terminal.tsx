@@ -13,7 +13,7 @@ interface Props {
 }
 
 /** Without a prompt, it is something that a background program said. */
-interface Entry { prompt?: string; command: string; recalled?: string; stdout: string; stderr: string; failed?: boolean; notice?: string }
+interface Entry { prompt?: string; command: string; recalled?: string; ran?: string; stdout: string; stderr: string; failed?: boolean; notice?: string }
 
 /** On another computer, the prompt shows its name. */
 export function promptFor(cwd: string, plain?: boolean, host?: string): string {
@@ -80,7 +80,7 @@ export function Terminal({ shell, plainPrompt, network, finished, onResult }: Pr
     const result = await shell.run(command);
     if (result.recalled) history.current[history.current.length - 1] = result.recalled;
     setLive(null);
-    setEntries((old) => [...old, { prompt, command, recalled: result.recalled, stdout: result.stdout, stderr: result.stderr, failed: result.exitCode !== 0, notice: result.notice }]);
+    setEntries((old) => [...old, { prompt, command, recalled: result.recalled, ran: result.ran, stdout: result.stdout, stderr: result.stderr, failed: result.exitCode !== 0, notice: result.notice }]);
     setCwd(result.cwd);
     setHost(result.host);
     setBusy(false);
@@ -139,7 +139,7 @@ export function Terminal({ shell, plainPrompt, network, finished, onResult }: Pr
             <div key={i}>
               {entry.prompt && <div className="typed"><span className="prompt">{entry.prompt}</span> {entry.command}</div>}
               {entry.recalled && <pre>{entry.recalled}</pre>}
-              {entry.stdout && <pre className={tableClass(entry.command)}>{fitTable(entry.command, entry.stdout)}</pre>}
+              {entry.stdout && <pre className={tableClass(entry.ran ?? entry.command)}>{fitTable(entry.ran ?? entry.command, entry.stdout)}</pre>}
               {entry.stderr && <pre className={entry.failed || !entry.stderr.startsWith("--  http") ? "error-text" : undefined}>{entry.stderr}</pre>}
               {entry.notice && <pre className="wide-table">{entry.notice}</pre>}
             </div>

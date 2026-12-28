@@ -198,6 +198,7 @@ input[type="range"], input[type="radio"] { accent-color: var(--orange); }
 .pager mark { background: var(--lamp); color: var(--ink); }
 .program-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.5rem max(1.25rem, calc(50vw - 34rem)); background: var(--night-line); }
 .program-line .status, .program-line form { flex: 1 1 12rem; min-width: 0; }
+@media (max-width: 760px) { .program-line .status, .program-line form { flex-basis: 100%; min-height: 1.5em; } }
 .program-line input { flex: 1; font: inherit; color: inherit; }
 .editor-title { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2rem max(1.25rem, calc(50vw - 34rem)); background: var(--cream); color: var(--ink); }
 .editor-title span { min-width: 5rem; }

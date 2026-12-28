@@ -233,6 +233,7 @@ interface ShellResult {
   notice?: string; // news about background jobs
   host?: string; // the other computer where the player is now, after ssh
   recalled?: string; // the whole command, if the player used !! or !5
+  ran?: string; // what really ran, if the player used an alias, !! or !5
   saved?: boolean; // the player saved a file in nano
 }
 
