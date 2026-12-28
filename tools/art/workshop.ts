@@ -12,7 +12,7 @@ const autumn = ["#7c7a34", "#8e8a3c", "#a19a45", "#b3a94f", "#c9bd66"];
 const dust = ["#a87d4b", "#bd935d", "#cfa871", "#ddbb88", "#ead0a2"];
 
 /** Puts a soft shadow behind an object that comes and goes, because the ground cannot hold it. */
-function grounded(image: Canvas, rx: number, ry: number): Canvas {
+export function grounded(image: Canvas, rx: number, ry: number): Canvas {
   const c = new Canvas(Math.max(image.width, Math.ceil(rx * 2.4)), image.height);
   c.ellipse(c.width / 2 + rx * 0.12, c.height - ry - 1, rx, ry, "#33421c", 0.3);
   c.draw(image, Math.round((c.width - image.width) / 2), 0);

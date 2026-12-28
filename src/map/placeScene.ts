@@ -39,7 +39,7 @@ const LIGHT_SCALE = 0.5;
 const LEAF_COUNT = 40;
 const DROP_COUNT = 500;
 const SPLASH_COUNT = 60;
-const MARKERS = ["stage-current", "stage-completed", "stage-locked", "star-full", "star-empty", "lock", "arrow", "leaf", "bird-1", "bird-2", "smoke", "glint", "raindrop", "splash"];
+const MARKERS = ["stage-current", "stage-completed", "stage-locked", "star-full", "star-empty", "lock", "arrow", "bird-1", "bird-2", "smoke", "glint", "raindrop", "splash"];
 
 async function loadTexture(name: string): Promise<Texture> {
   return new Texture({ source: new ImageSource({ resource: await loadImage(name), scaleMode: "nearest" }) });
@@ -61,7 +61,8 @@ function glowTexture(): Texture {
 export async function createPlaceScene(host: HTMLElement, options: SceneOptions): Promise<PlaceScene> {
   const { layout } = options;
   const { stagePositions } = layout;
-  const names = [...new Set([...layout.objects.flatMap((o) => [o.image, ...(o.frames ?? [])]), ...MARKERS, layout.ground])];
+  const falling = layout.falling ?? "leaf";
+  const names = [...new Set([...layout.objects.flatMap((o) => [o.image, ...(o.frames ?? [])]), ...MARKERS, falling, layout.ground])];
   const app = new Application();
   const density = Math.max(1, window.devicePixelRatio || 1);
   const [loaded, firstSheet] = await Promise.all([
@@ -208,12 +209,12 @@ export async function createPlaceScene(host: HTMLElement, options: SceneOptions)
   resize();
 
   // ---- Air: leaves, smoke, birds
-  const golden = layout.objects.filter((o) => /^(tree|birch)-(gold|red)$/.test(o.image));
-  const leaves = new ParticleContainer({ texture: textures.leaf, dynamicProperties: { position: true, rotation: true, color: true } });
+  const golden = layout.objects.filter((o) => /^(tree|birch)-(gold|red|blossom)$/.test(o.image));
+  const leaves = new ParticleContainer({ texture: textures[falling], dynamicProperties: { position: true, rotation: true, color: true } });
   const smoke = new ParticleContainer({ texture: textures.smoke, dynamicProperties: { position: true, vertex: true, color: true } });
   air.addChild(smoke, leaves);
   const leafState = Array.from({ length: options.reducedMotion || options.raining ? 0 : LEAF_COUNT }, (_, i) => {
-    const particle = new Particle({ texture: textures.leaf, anchorX: 0.5, anchorY: 0.5, alpha: 0 });
+    const particle = new Particle({ texture: textures[falling], anchorX: 0.5, anchorY: 0.5, alpha: 0 });
     leaves.addParticle(particle);
     return { particle, tree: golden[i % golden.length], life: Math.random() * 9, x: Math.random(), speed: 0.8 + Math.random() * 0.5 };
   });

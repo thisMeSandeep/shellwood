@@ -92,6 +92,7 @@ export const markerImages = (): Record<string, Canvas> => ({
   leaf: small([".XX.", "XXx.", "Xx.."], { X: "#e3b13f", x: "#b9792a" }),
   "bird-1": small(["XX.....XX", ".XXX.XXX.", "...XXX...", "....X...."], { X: "#fff8e8" }),
   "bird-2": small(["...XXX...", ".XXXXXXX.", "XX..X..XX", "........."], { X: "#fff8e8" }),
+  petal: small([".XX", "XXx", ".x."], { X: "#f6cfe2", x: "#d892bb" }),
   smoke: small(["..XXXX..", ".XXXXXX.", "XXXXXXXX", "XXXXXXXX", ".XXXXXX.", "..XXX..."], { X: "#f1ece2" }),
   raindrop: raindrop(),
   splash: small([".X...X.", "..XXX.."], { X: "#e4f2f4" }),

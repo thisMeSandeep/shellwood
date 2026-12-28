@@ -15,6 +15,11 @@ export async function checkPasses(check: Check, shell: GameShell, result: ShellR
       return result.exitCode === 0
         && result.command.split(/[\s;|&()]+/).includes(check.commandName)
         && result.stdout.includes(check.includes);
+    case "output":
+      return result.exitCode === 0
+        && (check.includes ?? []).every((text) => result.stdout.includes(text))
+        && !(check.excludes ?? []).some((text) => result.stdout.includes(text))
+        && (check.exactly === undefined || result.stdout.trim() === check.exactly);
   }
 }
 

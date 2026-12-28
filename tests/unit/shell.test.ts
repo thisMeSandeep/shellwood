@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { library } from "../../src/content/library/place.ts";
 import { places } from "../../src/content/openPlaces.ts";
 import { allChecksPass, practiceStepDone } from "../../src/game/checks.ts";
 import { createGameShell } from "../../src/shell/gameShell.ts";
@@ -39,6 +40,12 @@ describe("shell", () => {
     expect((await shell.run("man ls")).stdout).toBe((await shell.run("ls --help")).stdout);
     expect((await shell.run("man nothing")).exitCode).not.toBe(0);
   });
+  it("lists earlier commands", async () => {
+    const shell = open();
+    await shell.run("pwd");
+    await shell.run("ls -a");
+    expect((await shell.run("history")).stdout).toBe("    1  pwd\n    2  ls -a\n    3  history\n");
+  });
   it("can stop a slow command and carry on", async () => {
     const shell = open();
     const slow = shell.run("sleep 30");
@@ -68,6 +75,10 @@ describe("stages", () => {
     const shell = createGameShell(stage.files, stage.practice!.startDirectory);
     for (const step of stage.practice!.steps) expect(practiceStepDone(step.command, await shell.run(step.command))).toBe(true);
   });
+  it.each(library.stages.filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
+    const { command, output, directory } = stage.learn.example!;
+    expect((await createGameShell(stage.files, directory!).run(command)).stdout.trimEnd()).toBe(output);
+  });
   it.each([
     ["nav-ls", ["ls -A"]], ["nav-ls", ["cd ..", "ls -la village"]],
     ["nav-cd", ["cd village", "cd market"]], ["nav-cd", ["cd ~/village/market"]],
@@ -78,6 +89,11 @@ describe("stages", () => {
     ["fs-rm", ["rm old-boxes/*", "rmdir old-boxes", "cd floor", "rm broken-chair.txt"]],
     ["fs-many", ["cd floor", "mv chair.plan ../plans", "mv table.plan ../plans", "mv door.plan ../plans"]],
     ["fs-tidy", ["mkdir finished", "mv floor/good-chair.txt finished", "mv finished/good-chair.txt finished/chair.txt", "rm rubbish/*", "rmdir rubbish", "cd floor", "mv *.plan ../plans", "cd ..", "mkdir plans-backup", "cp plans/*.plan plans-backup"]],
+    ["lib-cat", ["cd desk", "head note.txt"]], ["lib-cat", ["cat desk/*"]], ["lib-head", ["cd desk", "tail -3 visitors.txt"]],
+    ["lib-grep", ["cd desk", "grep Key lost-and-found.txt"]], ["lib-grep", ["grep -n moon desk/lost-and-found.txt"]],
+    ["lib-shelves", ["cd shelves", "grep -r 'secret room' ."]], ["lib-shelves", ["grep -rl secret ."]],
+    ["lib-find", ["cd shelves/travel/boats", "mv moon-diary.txt ../../stars"]], ["lib-man", ["cd shelves/stars", "grep --count moon moon-diary.txt"]], ["lib-man", ["grep moon shelves/stars/moon-diary.txt | wc -l"]],
+    ["lib-page", ["cd secret-room", "cat letter.txt", "cd chest", "cat silver.page", "mv silver.page ../../book-of-lights"]],
     ["nav-letter", ["cd ..", "cd hall", "ls", "cd archive", "ls", "ls -a"]],
   ])("%s accepts another correct solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
@@ -89,6 +105,9 @@ describe("stages", () => {
   it.each([
     ["fs-cp", ["mv tools tools-backup"]], ["fs-rm", ["rm -r old-boxes", "rm floor/*"]], ["fs-many", ["mv floor/* plans/"]],
     ["fs-tidy", ["cp -r plans plans-backup", "mv floor/*.plan plans/", "mkdir finished", "mv floor/good-chair.txt finished/chair.txt", "rm -r rubbish"]],
+    ["lib-head", ["tail desk/visitors.txt", "cat desk/visitors.txt", "head -n 3 desk/visitors.txt"]], ["lib-grep", ["cat desk/lost-and-found.txt", "grep key desk/lost-and-found.txt"]],
+    ["lib-shelves", ["ls shelves/history", "cat shelves/history/old-house.txt"]], ["lib-find", ["cp shelves/travel/boats/moon-diary.txt shelves/stars/"]],
+    ["lib-man", ["grep -n moon shelves/stars/moon-diary.txt", "man grep"]], ["lib-page", ["mv shelves/nature/blue.page book-of-lights/", "mv secret-room/chest/silver.page book-of-lights/"]],
   ])("%s refuses the wrong solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
     const shell = createGameShell(stage.files, stage.task.startDirectory);

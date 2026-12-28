@@ -34,7 +34,11 @@ const man = defineCommand("man", async (args, context) => {
 });
 
 export function createGameShell(files: Record<string, string>, startDirectory: string): GameShell {
-  const bash = new Bash({ files, cwd: startDirectory, env: { HOME, USER: "player" }, customCommands: [whoami, man] });
+  const typed: string[] = [];
+  const history = defineCommand("history", async () => ({
+    stdout: typed.map((command, i) => `${String(i + 1).padStart(5)}  ${command}\n`).join(""), stderr: "", exitCode: 0,
+  }));
+  const bash = new Bash({ files, cwd: startDirectory, env: { HOME, USER: "player" }, customCommands: [whoami, man, history] });
   let cwd = startDirectory;
   // Each exec() starts fresh, so the variables (with PWD and OLDPWD) are carried to the next command.
   let env: Record<string, string> = { HOME, USER: "player", OLDPWD: startDirectory };
@@ -52,6 +56,7 @@ export function createGameShell(files: Record<string, string>, startDirectory: s
     async run(command) {
       const controller = new AbortController();
       running = controller;
+      typed.push(command);
       const timer = setTimeout(() => controller.abort(), TIME_LIMIT);
       try {
         const result = await bash.exec(command, { cwd, env, signal: controller.signal });

@@ -48,4 +48,6 @@ export type Check =
   | { type: "exists"; path: string; kind: "file" | "directory" }
   | { type: "missing"; path: string }
   | { type: "fileContains"; path: string; text: string }
-  | { type: "commandOutput"; commandName: string; includes: string };
+  | { type: "commandOutput"; commandName: string; includes: string }
+  /** Looks only at what was printed, so any command that finds the answer is correct. */
+  | { type: "output"; includes?: string[]; excludes?: string[]; exactly?: string };

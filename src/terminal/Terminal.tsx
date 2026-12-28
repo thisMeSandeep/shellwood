@@ -16,6 +16,12 @@ export function promptFor(cwd: string, plain?: boolean): string {
   return `player:${short}$`;
 }
 
+/** On a narrow screen, help pages show each explanation below its option, so the columns do not break. */
+function fitHelp(command: string, text: string): string {
+  if (!/(^|[\s;|])man\s|--help/.test(command) || !matchMedia("(max-width: 760px)").matches) return text;
+  return text.replace(/^ *(-.*?\S) {2,}(\S.*)$/gm, "  $1\n      $2");
+}
+
 export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [line, setLine] = useState("");
@@ -84,7 +90,7 @@ export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
           {entries.map((entry, i) => (
             <div key={i}>
               <div className="typed"><span className="prompt">{entry.prompt}</span> {entry.command}</div>
-              {entry.stdout && <pre>{entry.stdout}</pre>}
+              {entry.stdout && <pre>{fitHelp(entry.command, entry.stdout)}</pre>}
               {entry.stderr && <pre className="error-text">{entry.stderr}</pre>}
             </div>
           ))}

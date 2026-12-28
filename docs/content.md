@@ -6,7 +6,7 @@ This is the full list of what the game teaches: 7 modules, 45 stages. Each modul
 |---|---|---|---|---|---|
 | 1 | Village | Navigation | 5 | `pwd` `ls` `cd` | **Built** |
 | 2 | Workshop | File System | 7 | `mkdir` `touch` `cp` `mv` `rm` `rmdir` and `*` | **Built** |
-| 3 | Library | Reading and Searching | 7 | `cat` `head` `tail` `grep` `find` `man` | Planned |
+| 3 | Library | Reading and Searching | 7 | `cat` `head` `tail` `grep` `find` `man` | **Built** |
 | 4 | Factory | Pipes and Text | 8 | `echo` `>` `>>` `\|` `wc` `sort` `uniq` `cut` | Planned |
 | 5 | Castle | Permissions | 6 | `ls -l` `chmod` `whoami` `groups` `chown` `sudo` | Planned |
 | 6 | Power Station | Processes | 6 | `ps` `top` `&` `jobs` `fg` `bg` `kill` | Planned |
@@ -65,13 +65,15 @@ The map changes after every stage: shelves appear, labels are added, a cart is p
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|
-| 1. Open a book | `cat file`, `cat a b` | Printing one or more files | Read a note to learn where to go next |
+| 1. Open a book | `cat file`, `cat a b` | Printing one or more files | Find the librarian's note and read it |
 | 2. First and last pages | `head file`, `tail file`, `-n 3` | Reading part of a long file. The default is 10 lines. | Read the last 3 lines of a visitor list |
-| 3. Find the words | `grep word file`, `grep -i`, `grep -n` | Searching in a file, ignoring capital letters, line numbers | Find the line that names the key |
+| 3. Find the words | `grep word file`, `grep -i`, `grep -n` | Searching in a file, ignoring capital letters, line numbers | Find the line about a key in a long list |
 | 4. Search every shelf | `grep -r word directory`, `grep -v word file` | Searching a whole directory, and showing lines that do *not* match | Find which book mentions the secret room |
-| 5. Find the book | `find . -name "name"`, `find . -name "*.txt"`, `-type f`, `-type d` | Finding files by name. `find` looks at names, `grep` looks at contents. | Find a book on the wrong shelf |
-| 6. Ask for help | `man command`, `command --help` | Looking up an option instead of remembering it | Find an unknown option and use it |
-| 7. The missing page | Final task | | Follow clues through several books |
+| 5. Find the book | `find . -name "name"`, `find . -name "*.txt"`, `-type f`, `-type d` | Finding files by name. `find` looks at names, `grep` looks at contents. | Find a book on the wrong shelf and move it back |
+| 6. Ask for help | `man command`, `command --help` | Looking up an option instead of remembering it | Look up the option of `grep` that counts lines, and use it |
+| 7. The missing page | Final task | | Follow the clues to the missing page and put it back |
+
+The stages tell one mystery: a note leads to a reader, a lost key, a secret room, a diary and a number. The map gets brighter on the way, until the great lamp burns again.
 
 ---
 
@@ -155,9 +157,9 @@ These do not have their own stage. Mira mentions each one once.
 | Up and Down arrows | Bring back earlier commands | Workshop, stage 7 |
 | `clear` or `Ctrl+L` | Clears the terminal | Workshop, stage 7 |
 | `cd -` | Goes back to the previous directory | Workshop, stage 7 |
-| `history` | Lists earlier commands. The shell returns nothing today, so the game must add it. | Library, stage 6 |
+| `history` | Lists earlier commands. The game adds it. | Library, stage 6 |
 
-All except `history` already work from the first stage.
+All of them work from the first stage.
 
 ## Not taught
 
@@ -167,6 +169,6 @@ All except `history` already work from the first stage.
 
 ## Order of work
 
-1. Build modules 3 and 4. They run on the shell as it is.
+1. Build module 4, the Factory. It runs on the shell as it is.
 2. Then decide how much to simulate for the Castle. It is the smallest of the three simulated modules.
 3. Build the Power Station and the Harbour last, because almost everything in them must be simulated.

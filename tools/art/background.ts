@@ -31,7 +31,7 @@ export function measure(path: Point[]): Map<number, { along: number; side: numbe
   return found;
 }
 
-export function drawPath(c: Canvas, path: Point[], seed: number): void {
+export function drawPath(c: Canvas, path: Point[], seed: number, ramp = tile): void {
   const pixels = measure(path);
   for (const [key, { along, side }] of pixels) {
     const x = key % MAP_WIDTH, y = Math.floor(key / MAP_WIDTH);
@@ -40,9 +40,9 @@ export function drawPath(c: Canvas, path: Point[], seed: number): void {
     const u = (side + HALF_PATH) % 10, v = along % 10;
     const tone = hash(column, row, seed);
     const shade = tone > 0.8 ? 4 : tone < 0.16 ? 2 : 3;
-    c.set(x, y, u < 1 || v < 1 ? tile[1] : u < 2 || v < 2 ? tile[Math.min(4, shade + 1)] : tile[shade]);
-    if (tone > 0.93 && Math.abs(u - v) < 0.8) c.set(x, y, tile[1]);
-    if (Math.abs(side) > HALF_PATH - 1.2) c.set(x, y, tile[0]);
+    c.set(x, y, u < 1 || v < 1 ? ramp[1] : u < 2 || v < 2 ? ramp[Math.min(4, shade + 1)] : ramp[shade]);
+    if (tone > 0.93 && Math.abs(u - v) < 0.8) c.set(x, y, ramp[1]);
+    if (Math.abs(side) > HALF_PATH - 1.2) c.set(x, y, ramp[0]);
   }
   // Leafy border on both sides
   const next = random(seed + 40);
@@ -90,7 +90,7 @@ export function castShadows(c: Canvas, layout: Layout): void {
 }
 
 const SHADOW = "#33421c";
-const shadowSizes: Record<string, [number, number]> = { oak: [86, 24], cottage: [96, 16], cabin: [76, 14], hall: [118, 18], well: [36, 9] };
+const shadowSizes: Record<string, [number, number]> = { oak: [86, 24], cottage: [96, 16], cabin: [76, 14], hall: [118, 18], well: [36, 9], cypress: [20, 7], hedge: [44, 6], owl: [13, 4], "stone-lamp": [9, 3] };
 function shadowSize(image: string): [number, number] {
   return shadowSizes[image] ?? (image.startsWith("tree") ? [44, 13] : image.startsWith("birch") ? [28, 9] : image.startsWith("stall") ? [44, 8] : image === "fence" ? [52, 4] : image === "lamp" ? [9, 3] : [22, 6]);
 }

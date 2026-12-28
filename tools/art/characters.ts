@@ -244,6 +244,25 @@ const carpenter: Outfit = {
   },
 };
 
+const librarian: Outfit = {
+  top: ["#5a2440", "#7d3658", "#a5557a"], legs: ["#3f3a4e", "#302c3e"], boots: ["#2a2430", "#5a4e60"], collar: ["#d8cfb8", "#fbf6e6"], dress: true,
+  onClothes(c, d, y) {
+    if (d === "down") { c.rect(cx - 1, y + 2, 2, 12, GOLD); c.box(cx + 2, y + 8, 5, 6, "#3b7f84", INK); c.rect(cx + 3, y + 9, 1, 4, "#fbf6e6"); }
+    if (d === "right") c.rect(cx + 3, y + 2, 1, 12, GOLD);
+    if (d === "up") c.rect(cx - 6, y + 12, 12, 1, GOLD);
+  },
+  onHead(c, d, y) {
+    const [dark, middle, light] = ["#2b2747", "#3f3a66", "#6f69a0"];
+    if (d === "down") for (const x of [cx - 5, cx + 1]) { c.rect(x, y + 9, 4, 1, GOLD); c.rect(x, y + 13, 4, 1, GOLD); c.rect(x - 1, y + 10, 1, 3, GOLD); c.rect(x + 4, y + 10, 1, 3, GOLD); }
+    if (d === "right") { c.rect(cx + 2, y + 9, 4, 1, GOLD); c.rect(cx + 2, y + 13, 4, 1, GOLD); c.rect(cx + 1, y + 10, 1, 3, GOLD); c.rect(cx - 3, y + 10, 4, 1, GOLD); }
+    c.rect(cx - 7, y, 14, 4, (x) => (x < cx - 3 ? light : middle)); c.rect(cx - 7, y + 3, 14, 1, dark);
+    c.polygon([[cx - 11, y - 1], [cx, y - 5], [cx + 10, y - 1], [cx, y + 2]], (x, py) => (py < y - 2 && x < cx + 2 ? light : middle));
+    c.line(cx - 10, y, cx, y + 3, dark); c.line(cx, y + 3, cx + 10, y, dark);
+    const x = d === "up" ? cx - 8 : cx + 7;
+    c.line(cx, y - 2, x, y - 1, GOLD); c.rect(x, y - 1, 1, 6, GOLD); c.rect(x - 1, y + 4, 3, 3, GOLD);
+  },
+};
+
 const people: Record<string, Person> = {
   "explorer-1": { hair: ["#4a2817", "#74421f", "#a4662f"], skin: ["#d79a6e", "#f3c79b", "#ec9f80"], eyes: "#33404a" },
   "explorer-2": { hair: ["#2a1c22", "#46303a", "#73505a"], skin: ["#a3683f", "#c88c5c", "#c9704f"], eyes: "#2b2320", longHair: true },
@@ -264,6 +283,7 @@ export const characterSheets = (): Record<string, Canvas> => ({
   "outfit-ninja": outfitSheet(ninja),
   "outfit-captain": outfitSheet(shipCaptain),
   "outfit-carpenter": outfitSheet(carpenter),
+  "outfit-librarian": outfitSheet(librarian),
   mira: wholeSheet(
     { hair: ["#9a8d92", "#c9bdbd", "#eee6e0"], skin: ["#d79a6e", "#f6d0a8", "#ec9f80"], eyes: "#3d6b3c", longHair: true, bun: "#d9573d" },
     { top: ["#4a6b2c", "#6f9440", "#9bbb5d"], legs: ["#5c4632", "#47361f"], boots: brownBoots, collar: ["#e3cda3", "#f8ecd0"], scarf: true, dress: true },

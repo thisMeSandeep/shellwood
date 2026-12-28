@@ -20,6 +20,7 @@ export interface MapObject extends Changing {
 /** Everything about a map that the art builder and the game share, in art pixels. */
 export interface Layout {
   ground: string; // name of the background picture
+  falling?: string; // picture that drifts from the gold, red and blossom trees; a leaf if missing
   entrance: Point[];
   stagePositions: Record<string, Point>;
   pathCorners: Record<string, Point[]>;

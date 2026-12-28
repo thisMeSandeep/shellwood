@@ -1,6 +1,6 @@
 import { Canvas, hash, random } from "./canvas.ts";
 import { birchTrunk } from "./small.ts";
-import { INK, bush, ember, gold, leaf, stone, wood } from "./palette.ts";
+import { INK, blossom, bush, ember, gold, leaf, pine, stone, wood } from "./palette.ts";
 
 interface Lobe { x: number; y: number; r: number }
 
@@ -124,6 +124,10 @@ export const natureImages = (): Record<string, Canvas> => ({
   "tree-red": roundTree(ember, 61),
   "birch-red": birch(ember, 67),
   "bush-red": shrub(ember, 71),
+  "tree-pine": roundTree(pine, 81),
+  "tree-blossom": roundTree(blossom, 83),
+  "birch-pine": birch(pine, 87),
+  "bush-pine": shrub(pine, 89),
   "bush-green": shrub(bush, 51),
   "bush-gold": shrub(gold, 53),
   "bush-flower": shrub(bush, 57, true),
