@@ -282,6 +282,26 @@ const engineer: Outfit = {
   },
 };
 
+const knight: Outfit = {
+  top: ["#6d7885", "#9aa6b1", "#ccd5da"], legs: ["#7d8894", "#5f6a77"], boots: ["#4a535f", "#8f9ba6"], collar: ["#8f1f2c", "#c8323f"], scarf: false,
+  onClothes(c, d, y) {
+    const [cloth, shade] = ["#b8303c", "#8a1f2b"];
+    if (d === "down") { c.rect(cx - 3, y + 2, 6, 12, cloth); c.rect(cx + 2, y + 2, 1, 12, shade); c.rect(cx - 5, y + 8, 10, 1, GOLD); c.rect(cx - 1, y + 4, 2, 3, GOLD); }
+    if (d === "right") { c.rect(cx, y + 2, 4, 12, cloth); c.rect(cx - 3, y + 8, 7, 1, GOLD); }
+    if (d === "up") { c.rect(cx - 5, y + 2, 10, 13, cloth); c.rect(cx - 5, y + 2, 2, 13, shade); c.rect(cx, y + 3, 1, 12, shade); }
+  },
+  onHead(c, d, y) {
+    const [dark, middle, light] = ["#6d7885", "#a3afb9", "#dbe2e5"];
+    c.rows(cx - 11, y - 1, d === "right"
+      ? [".....lllmmm...........", "...lllmmmmmmm.........", "..llmmmmmmmmmmm.......", "..lmmmmmmmmmmmmmm.....", "..lmmmmmmmmmmmmmmm....", "..mmmmmmmmmmmmmmmm....", "..mmmmmmmmdddddddd....", "..mmmmmmd.............", "..mmmmmmd.............", "..mmmmmmd.............", "..dmmmmmd.............", "...ddddd.............."]
+      : d === "up"
+        ? [".......lllmmmm........", ".....lllmmmmmmmm......", "....llmmmmmmmmmmm.....", "...llmmmmmmmmmmmmm....", "...lmmmmmmmmmmmmmm....", "...lmmmmmmmmmmmmmd....", "...mmmmmmmmmmmmmmd....", "...mmmmmmmmmmmmmmd....", "...mmmmmmmmmmmmmmd....", "...mmmmmmmmmmmmmmd....", "...dmmmmmmmmmmmmdd....", "....dddddddddddd......"]
+        : [".......lllmmmm........", ".....lllmmmmmmmm......", "....llmmmmmmmmmmm.....", "...llmmmmmmmmmmmmm....", "...lmmmmmmmmmmmmmm....", "...lmmmmmmmmmmmmmd....", "...mmdddddddddddmd....", "...mm...........md....", "...mm...........md....", "...mm...........md....", "...dm...........dd...."], { d: dark, m: middle, l: light });
+    const back = d === "right" ? cx - 4 : cx;
+    c.ellipse(back, y - 1, 3, 3, "#8a1f2b"); c.ellipse(back - 1, y - 2, 2, 2, "#d9404c"); c.rect(back - 1, y, 2, 2, "#d9404c"); // feathers
+  },
+};
+
 const people: Record<string, Person> = {
   "explorer-1": { hair: ["#4a2817", "#74421f", "#a4662f"], skin: ["#d79a6e", "#f3c79b", "#ec9f80"], eyes: "#33404a" },
   "explorer-2": { hair: ["#2a1c22", "#46303a", "#73505a"], skin: ["#a3683f", "#c88c5c", "#c9704f"], eyes: "#2b2320", longHair: true },
@@ -304,6 +324,7 @@ export const characterSheets = (): Record<string, Canvas> => ({
   "outfit-carpenter": outfitSheet(carpenter),
   "outfit-librarian": outfitSheet(librarian),
   "outfit-engineer": outfitSheet(engineer),
+  "outfit-knight": outfitSheet(knight),
   mira: wholeSheet(
     { hair: ["#9a8d92", "#c9bdbd", "#eee6e0"], skin: ["#d79a6e", "#f6d0a8", "#ec9f80"], eyes: "#3d6b3c", longHair: true, bun: "#d9573d" },
     { top: ["#4a6b2c", "#6f9440", "#9bbb5d"], legs: ["#5c4632", "#47361f"], boots: brownBoots, collar: ["#e3cda3", "#f8ecd0"], scarf: true, dress: true },

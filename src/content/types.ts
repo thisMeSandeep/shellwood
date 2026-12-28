@@ -10,6 +10,7 @@ export interface Stage {
   closingLine?: string;
   plainPrompt?: boolean; // hide the current directory from the prompt
   files: Record<string, string>;
+  locks?: Record<string, string>; // owner, group and permissions of some paths, such as "rosa:cooks rw-r-----"
   learn: { lines: string[]; example?: Example; recap?: { command: string; meaning: string }[] };
   practice?: { startDirectory: string; steps: PracticeStep[] };
   task: {
@@ -51,6 +52,8 @@ export type Check =
   | { type: "fileContains"; path: string; text: string }
   /** Looks at a file. Spaces and empty lines at its start and end do not matter. */
   | { type: "file"; path: string; includes?: string[]; excludes?: string[]; exactly?: string }
+  /** Looks at the owner and the permissions. "?" stands for any letter, as in "rwx??????". */
+  | { type: "lock"; path: string; owner?: string; letters?: string }
   | { type: "commandOutput"; commandName: string; includes: string }
   /** Looks only at what was printed, so any command that finds the answer is correct. */
   | { type: "output"; includes?: string[]; excludes?: string[]; exactly?: string };

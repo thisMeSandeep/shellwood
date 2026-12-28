@@ -57,6 +57,12 @@ test("the arrow and pipe keys type into the terminal", async ({ page }) => {
     await keys.click();
     await page.keyboard.type(" plums.txt");
     await expect(input).toHaveValue("echo Plums > plums.txt");
+    // In the middle of a line, with the next letters typed at once
+    await input.evaluate((field: HTMLInputElement) => field.setSelectionRange(4, 4));
+    await page.getByRole("button", { name: "-", exact: true }).click();
+    await page.keyboard.type("nab");
+    await expect(input).toHaveValue("echo-nab Plums > plums.txt");
+    await input.fill("echo Plums > plums.txt");
     const box = (await keys.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     await page.keyboard.press("Enter");

@@ -15,6 +15,11 @@ export async function checkPasses(check: Check, shell: GameShell, result: ShellR
       return !(await shell.exists(check.path));
     case "fileContains":
       return (await shell.exists(check.path)) && (await shell.readFile(check.path)).includes(check.text);
+    case "lock": {
+      if (!(await shell.exists(check.path))) return false;
+      const { owner, letters } = await shell.lockOf(check.path);
+      return (!check.owner || owner === check.owner) && [...(check.letters ?? "")].every((letter, i) => letter === "?" || letter === letters[i]);
+    }
     case "commandOutput":
       return result.exitCode === 0
         && result.command.split(/[\s;|&()]+/).includes(check.commandName)
@@ -36,5 +41,6 @@ export async function allChecksPass(checks: Check[], shell: GameShell, result: S
 const tidy = (command: string) => command.replace(/\s*(2?>>?|\|)\s*/g, " $1 ").trim().replace(/\s+/g, " ");
 
 export function practiceStepDone(step: PracticeStep, result: ShellResult): boolean {
-  return result.exitCode === (step.fails ? 1 : 0) && tidy(result.command) === tidy(step.command);
+  const stopped = result.exitCode === 130;
+  return !stopped && (result.exitCode !== 0) === Boolean(step.fails) && tidy(result.command) === tidy(step.command);
 }

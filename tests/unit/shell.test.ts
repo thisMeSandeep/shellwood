@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { castle } from "../../src/content/castle/place.ts";
 import { factory } from "../../src/content/factory/place.ts";
 import { library } from "../../src/content/library/place.ts";
 import { places } from "../../src/content/openPlaces.ts";
@@ -64,21 +65,75 @@ describe("shell", () => {
   });
 });
 
+describe("permissions", () => {
+  const c = "/home/player/c";
+  const guarded = () => createGameShell(
+    { [`${c}/mine.txt`]: "mine\n", [`${c}/hers.txt`]: "hers\n", [`${c}/shared.txt`]: "shared\n", [`${c}/room/x.txt`]: "x\n", [`${c}/show/y.txt`]: "y\n" }, c,
+    { [`${c}/hers.txt`]: "rosa:cooks rw-------", [`${c}/shared.txt`]: "rosa:helpers rw-rw-r--", [`${c}/room`]: "hugo:guards rwx------", [`${c}/show`]: "rosa:cooks r-xr-xr-x" },
+  );
+  it.each([
+    ["cat hers.txt", "cat: hers.txt: Permission denied"], ["cat < hers.txt", "bash: hers.txt: Permission denied"], ["grep h hers.txt", "grep: hers.txt: Permission denied"],
+    ["echo no > hers.txt", "bash: hers.txt: Permission denied"], ["cp hers.txt copy.txt", "cp: cannot copy 'hers.txt': Permission denied"],
+    ["cd room", "bash: cd: room: Permission denied"], ["ls room", "ls: room: Permission denied"], ["cat room/x.txt", "cat: room/x.txt: Permission denied"], ["rm -r room", "rm: cannot remove 'room': Permission denied"],
+    ["echo no > show/z.txt", "bash: show/z.txt: Permission denied"], ["rm show/y.txt", "rm: cannot remove 'show/y.txt': Permission denied"], ["mv show/y.txt .", "mv: cannot move 'show/y.txt': Permission denied"],
+    ["chmod 777 hers.txt", "chmod: changing permissions of 'hers.txt': Operation not permitted"], ["chown player hers.txt", "chown: changing ownership of 'hers.txt': Operation not permitted"],
+    ["sudo chown bob mine.txt", "chown: invalid user: 'bob'"], ["mkdir /new", "mkdir: cannot create directory '/new': Permission denied"], ["cat nothing.txt", "cat: nothing.txt: No such file or directory"],
+  ])("%s is refused", async (command, message) => {
+    const shell = guarded(), result = await shell.run(command);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr.trim()).toBe(message);
+    expect(shell.getCwd()).toBe(c);
+    expect(await shell.readFile(`${c}/hers.txt`)).toBe("hers\n");
+    expect(await shell.exists(`${c}/show/y.txt`)).toBe(true);
+  });
+  it("gives full power for one command only", async () => {
+    const shell = guarded();
+    expect((await shell.run("sudo whoami; whoami")).stdout).toBe("root\nplayer\n");
+    expect((await shell.run("sudo cat hers.txt")).stdout).toBe("hers\n");
+    expect((await shell.run("sudo ls room")).stdout).toBe("x.txt\n");
+    expect((await shell.run("sudo cat nothing.txt")).exitCode).not.toBe(0);
+    expect((await shell.run("cat hers.txt")).exitCode).not.toBe(0);
+  });
+  it("lets a group member and a new owner work", async () => {
+    const shell = guarded();
+    await shell.run("echo more >> shared.txt");
+    expect(await shell.readFile(`${c}/shared.txt`)).toBe("shared\nmore\n");
+    await shell.run("sudo chown player hers.txt");
+    expect((await shell.run("cat hers.txt")).stdout).toBe("hers\n");
+    await shell.run("chmod 000 mine.txt");
+    expect((await shell.run("cat mine.txt")).stderr).toContain("Permission denied");
+    await shell.run("mkdir new; touch new/a.txt; mv new old");
+    expect(await shell.lockOf(`${c}/old/a.txt`)).toEqual({ owner: "player", group: "player", letters: "rw-r--r--" });
+  });
+  it("shows real owners and permissions in ls -l, alone and in a pipe", async () => {
+    const shell = guarded();
+    const lines = (await shell.run("ls -l")).stdout.split("\n");
+    expect(lines[1]).toMatch(/^-rw------- 1 rosa   cooks   +5 .* hers\.txt$/);
+    expect(lines[2]).toMatch(/^-rw-r--r-- 1 player player  +5 .* mine\.txt$/);
+    expect(lines[3]).toMatch(/^drwx------ 1 hugo   guards  +0 .* room$/);
+    expect((await shell.run("ls -l | grep helpers")).stdout).toMatch(/^-rw-rw-r-- 1 rosa   helpers .* shared\.txt\n$/);
+    expect((await shell.run("ls -ld show")).stdout).toMatch(/^dr-xr-xr-x 1 rosa cooks .* show\n$/);
+  });
+  it("does not complete names inside a closed directory", async () => {
+    expect((await guarded().complete("cat room/")).options).toEqual([]);
+  });
+});
+
 describe("stages", () => {
   it.each(allStages)("$id: the solution completes the task, and not before the last command", async (stage) => {
-    const shell = createGameShell(stage.files, stage.task.startDirectory);
+    const shell = createGameShell(stage.files, stage.task.startDirectory, stage.locks);
     for (const [i, command] of stage.task.solution.entries()) {
       const passed = await allChecksPass(stage.task.checks, shell, await shell.run(command));
       expect(passed).toBe(i === stage.task.solution.length - 1);
     }
   });
   it.each(allStages.filter((s) => s.practice))("$id: every practise step works", async (stage) => {
-    const shell = createGameShell(stage.files, stage.practice!.startDirectory);
+    const shell = createGameShell(stage.files, stage.practice!.startDirectory, stage.locks);
     for (const step of stage.practice!.steps) expect(practiceStepDone(step, await shell.run(step.command))).toBe(true);
   });
-  it.each([...library.stages, ...factory.stages].filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
+  it.each([...library.stages, ...factory.stages, ...castle.stages].filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
     const { command, output, directory } = stage.learn.example!;
-    expect((await createGameShell(stage.files, directory!).run(command)).stdout.trimEnd()).toBe(output);
+    expect((await createGameShell(stage.files, directory!, stage.locks).run(command)).stdout.trimEnd().replace(/\w{3} [ \d]\d \d\d:\d\d/, "DATE")).toBe(output.replace(/\w{3} [ \d]\d \d\d:\d\d/, "DATE"));
   });
   it.each([
     ["nav-ls", ["ls -A"]], ["nav-ls", ["cd ..", "ls -la village"]],
@@ -104,10 +159,13 @@ describe("stages", () => {
     ["fac-errors", ["cd ..", "cat reports/cutter.txt reports/washer.txt reports/packer.txt 2>reports/errors.txt >reports/good.txt"]],
     ["fac-best", ["cat office/festival.txt | cut -d , -f 2 | sort | uniq -c | sort -n | tail -n 1 > best.txt"]],
     ["fac-best", ["cut -d , -f 2 office/festival.txt > fruit.txt", "sort fruit.txt | uniq -c > counted.txt", "sort -rn counted.txt | head -n 1 > best.txt"]],
+    ["cas-read", ["cd hall", "ls -l", "cat candles.txt"]], ["cas-run", ["chmod 755 gate.sh", "./gate.sh"]], ["cas-run", ["cd ..", "chmod u+x gate/gate.sh", "gate/gate.sh"]],
+    ["cas-who", ["chmod g-rw,o-r secret.txt"]], ["cas-who", ["chmod 600 secret.txt"]], ["cas-number", ["chmod 644 *.txt", "chmod go-r diary.txt", "chmod a+rx,u+w music.sh"]],
+    ["cas-owner", ["sudo chown -R rosa:cooks kitchen"]], ["cas-rooms", ["cd rooms", "sudo chmod go-rwx kitchen guardroom", "sudo chown rosa:cooks kitchen", "sudo chown hugo:guards guardroom", "cd ..", "chmod 755 open.sh", "./open.sh"]],
     ["nav-letter", ["cd ..", "cd hall", "ls", "cd archive", "ls", "ls -a"]],
   ])("%s accepts another correct solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
-    const shell = createGameShell(stage.files, stage.task.startDirectory);
+    const shell = createGameShell(stage.files, stage.task.startDirectory, stage.locks);
     let passed = false;
     for (const command of commands) passed = await allChecksPass(stage.task.checks, shell, await shell.run(command));
     expect(passed).toBe(true);
@@ -123,9 +181,12 @@ describe("stages", () => {
     ["fac-uniq", ["uniq -c belt/today.txt", "sort belt/today.txt | uniq"]], ["fac-cut", ["grep plums office/orders.txt", "cut -d , -f 1 office/orders.txt", "grep plums office/orders.txt | cut -d , -f 2"]],
     ["fac-errors", ["cat cutter.txt washer.txt packer.txt", "cat cutter.txt washer.txt packer.txt > good.txt", "cat cutter.txt washer.txt packer.txt > good.txt 2> good.txt"]],
     ["fac-best", ["cut -d , -f 2 office/festival.txt | uniq -c | sort -rn | head -n 1 > best.txt", "sort -t , -k 3 -rn office/festival.txt | head -n 1 > best.txt", "cut -d , -f 2 office/festival.txt | sort | uniq -c > best.txt"]],
+    ["cas-read", ["cat hall/*", "ls -l hall", "cat hall/clock.txt"]], ["cas-run", ["./gate.sh", "cat gate.sh", "bash gate.sh", "chmod +x gate.sh"]],
+    ["cas-who", ["chmod o-r secret.txt", "chmod 000 secret.txt", "chmod 400 secret.txt"]], ["cas-number", ["chmod 777 diary.txt news.txt music.sh", "chmod 644 diary.txt news.txt music.sh"]],
+    ["cas-owner", ["chown rosa kitchen", "sudo chown hugo kitchen", "sudo chmod 777 kitchen"]], ["cas-rooms", ["chmod +x open.sh", "./open.sh", "sudo chmod 700 rooms/kitchen rooms/guardroom", "./open.sh", "chown rosa rooms/kitchen"]],
   ])("%s refuses the wrong solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
-    const shell = createGameShell(stage.files, stage.task.startDirectory);
+    const shell = createGameShell(stage.files, stage.task.startDirectory, stage.locks);
     for (const command of commands) expect(await allChecksPass(stage.task.checks, shell, await shell.run(command))).toBe(false);
   });
   it("has unique stage ids, a map point and changes that name real stages", () => {
@@ -150,7 +211,7 @@ describe("stages", () => {
   });
   it("plain ls does not reveal the hidden map", async () => {
     const stage = allStages[1];
-    const shell = createGameShell(stage.files, stage.task.startDirectory);
+    const shell = createGameShell(stage.files, stage.task.startDirectory, stage.locks);
     expect(await allChecksPass(stage.task.checks, shell, await shell.run("ls"))).toBe(false);
   });
 });

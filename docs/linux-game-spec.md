@@ -10,7 +10,7 @@ A free 2D browser game for learning Linux commands. Each module is a place on a 
 
 ### In version 1
 
-- World map with 7 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 7 stages), the **Library** (Reading and Searching, 7 stages) and the **Factory** (Pipes and Text, 8 stages) can be played. The other 3 are shown as "Coming soon".
+- World map with 7 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 7 stages), the **Library** (Reading and Searching, 7 stages), the **Factory** (Pipes and Text, 8 stages) and the **Castle** (Permissions, 6 stages) can be played. The other 2 are shown as "Coming soon".
 - A place opens when the place before it is finished. Clouds cover the places that are not open.
 - Each place has its own map, which changes after every finished stage.
 - Character selection and naming.
@@ -45,7 +45,7 @@ The theme is **exploration**. The player is a new explorer who arrives in a land
 | 6 | Power Station | Processes | Some machines will not stop |
 | 7 | Harbour | Networking | Ships cannot contact other harbours |
 
-- The world map shows both names, such as "Village: Navigation". The Village, the Workshop, the Library and the Factory are playable in version 1.
+- The world map shows both names, such as "Village: Navigation". The Village, the Workshop, the Library, the Factory and the Castle are playable in version 1.
 - One guide character, **Mira**, speaks in every stage. She is friendly, patient and brief.
 - Show the story introduction once, after the player is created: 3 short dialogue lines with a Skip button.
 - Story text must not delay learning. Use at most 2 story sentences before the first explanation in a stage.
@@ -250,7 +250,8 @@ These points were checked by running version 3.6.5.
 2. **The browser build imports `node:zlib`**, which does not exist in a browser, so bundling fails. Alias `node:zlib` to a small local file that exports `gunzipSync`, `gzipSync` and `constants`, where the functions throw an "unavailable" error. The game does not use compression.
 3. **`man` does not exist.** Add it with `defineCommand`. `man ls` should print the same text as `ls --help`.
 4. **`whoami` prints `user`.** Override it with `defineCommand` to print `player`.
-5. **Size:** the shell adds about 380 KB compressed. Load it only when a stage opens.
+5. **Permissions are saved but never used**, and `groups`, `chown` and `sudo` do not exist. `src/shell/permissions.ts` puts a guard around the file system, so every command obeys owners and permissions. `src/shell/castleCommands.ts` adds the missing commands and shows the real owners in `ls -l`.
+6. **Size:** the shell adds about 380 KB compressed. Load it only when a stage opens.
 
 Set `HOME` to `/home/player`.
 
@@ -277,6 +278,7 @@ interface Changing {
 interface MapObject extends Changing {
   image: string;
   frames?: string[]; // moving pictures
+  flat?: boolean; // lies on the ground, so everyone walks over it, like the drawbridge
   x: number; // centre of the bottom edge, art pixels
   y: number;
 }
@@ -287,6 +289,7 @@ interface Stage {
   kind: "normal" | "final";
   mapPosition: { x: number; y: number }; // art pixels
   files: Record<string, string>; // absolute path -> content
+  locks?: Record<string, string>; // absolute path -> "owner:group rw-r--r--"
   learn: { lines: string[]; example?: { command: string; output: string; directory?: string } };
   practice?: { startDirectory: string; steps: PracticeStep[] };
   task: {
@@ -318,6 +321,7 @@ type Check =
   | { type: "missing"; path: string }
   | { type: "fileContains"; path: string; text: string }
   | { type: "commandOutput"; commandName: string; includes: string }
+  | { type: "lock"; path: string; owner?: string; letters?: string } // "?" in letters stands for any letter
   | { type: "file"; path: string; includes?: string[]; excludes?: string[]; exactly?: string } // what is in a file
   | { type: "output"; includes?: string[]; excludes?: string[]; exactly?: string }; // any command that prints the answer
 ```
@@ -383,7 +387,7 @@ Save the best star result.
 | 17 to 27 | Trailblazer |
 | 28 and above | Master Explorer |
 
-- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. A perfect Village, Workshop, Library and Factory give 4,375 points (level 18, Trailblazer) and 1,860 coins.
+- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. Perfect play in all five places gives 5,775 points (level 24, Trailblazer) and 2,460 coins.
 - Show a short message with sound when the title changes.
 - Points never decrease. Coins decrease only through the shop.
 
@@ -402,6 +406,7 @@ Save the best star result.
 | Carpenter | Outfit | 250, on sale after the Workshop is finished |
 | Librarian | Outfit | 300, on sale after the Library is finished |
 | Engineer | Outfit | 350, on sale after the Factory is finished |
+| Knight | Outfit | 400, on sale after the Castle is finished |
 
 - Both free characters are owned from the start, so the player can switch between them.
 - Every outfit works with every character.
@@ -409,7 +414,7 @@ Save the best star result.
 - Show a preview before purchase and ask for confirmation.
 - If the player has too few coins, disable the button and show how many more are needed.
 - A bought item is put on at once.
-- All items cost 1,700 coins, and the first four places pay at most 1,860. Each later module can add its own outfit.
+- All items cost 2,100 coins, and the first five places pay at most 2,460. Each later module can add its own outfit.
 
 ## 8. Saved data
 
@@ -589,7 +594,7 @@ After stage 5, Mira says: "You found it. You can now find your way anywhere in t
 - Every outfit has one sheet that fits every character, except Traveller Clothes, which have a colour for each character. All sheets must use the same frame size, order and position.
 - Animations: idle and walk in 4 directions. For celebrate, move the idle image up and down in code.
 - The shop and character screens show the same sprite sheets as layered images with CSS, not PixiJS.
-- Version 1 has 4 character sheets, 10 outfit sheets, 1 guide, 1 world map and 4 place map backgrounds.
+- Version 1 has 4 character sheets, 11 outfit sheets, 1 guide, 1 world map and 5 place map backgrounds.
 - The place map also needs separate images for its trees, buildings and lamps, plus small images for a leaf, bird, smoke and water movement. The lamp glow is made in code.
 - Draw all images in daylight, without lamp glow. The game adds night colours itself.
 - Use `image-rendering: pixelated` for sprites outside PixiJS, and scale sprites by whole numbers.
@@ -696,7 +701,7 @@ Play stages 1 to 5 after step 3, before spending time on art. If learning is not
 
 ## 15. Done when
 
-- A new player can create a character and finish all stages of the Village, the Workshop, the Library and the Factory.
+- A new player can create a character and finish all stages of the Village, the Workshop, the Library, the Factory and the Castle.
 - After a page refresh, name, progress, coins, inventory and selected outfit are unchanged.
 - Each task accepts different correct solutions, such as `cd village/market` or two separate `cd` commands.
 - Replaying a perfect stage gives no more coins. Replaying an imperfect stage can pay only the missing rewards.

@@ -16,7 +16,7 @@ const sum = (items: { points: number; coins: number }[]) => [items.reduce((n, i)
 it("opens every built place and stage for testing", () => {
   const states = Object.assign({}, ...places.map((p) => stageStates(p.stages.map((s) => s.id), {}, true)));
   expect(new Set(Object.values(states).map((s) => (s as { state: string }).state))).toEqual(new Set(["current"]));
-  expect([0, 1, 2, 3, 4].map((i) => placeStatus(places, i, states, true))).toEqual(["open", "open", "open", "open", "comingSoon"]);
+  expect([0, 4, 5].map((i) => placeStatus(places, i, states, true))).toEqual(["open", "open", "comingSoon"]);
   expect(stageStates(["a", "b"], { b: 3 }, true).b).toEqual({ state: "completed", stars: 3 });
 });
 
@@ -30,7 +30,7 @@ describe("rewards", () => {
     expect([1, 2, 7].map((n) => sum(earnedRewards(normal, perfect, n)))).toEqual([[100, 40], [125, 50], [250, 100]]);
     expect([1, 2, 7].map((n) => sum(earnedRewards(final, perfect, n)))).toEqual([[200, 100], [250, 125], [500, 250]]);
     const all = sum(places.flatMap((p, i) => p.stages.flatMap((s) => earnedRewards(s, perfect, i + 1))));
-    expect([all, levelFor(all[0]), titleFor(all[0])]).toEqual([[4375, 1860], 18, "Trailblazer"]);
+    expect([all, levelFor(all[0]), titleFor(all[0])]).toEqual([[5775, 2460], 24, "Trailblazer"]);
   });
   it("gives a title for each level", () => {
     expect([1, 2, 3, 6, 11, 17, 28].map((level) => titleFor((level - 1) * 250))).toEqual(["Newcomer", "Newcomer", "Traveller", "Explorer", "Pathfinder", "Trailblazer", "Master Explorer"]);
@@ -64,11 +64,11 @@ it("follows the clock", () => {
 it("opens a place when the place before it is finished", () => {
   const all = (stars: Record<string, number>) => Object.assign({}, ...places.map((p) => stageStates(p.stages.map((s) => s.id), stars)));
   const done = (count: number) => Object.fromEntries(places.slice(0, count).flatMap((p) => p.stages.map((s) => [s.id, 3])));
-  const statuses = (count: number) => [0, 1, 2, 3, 4].map((i) => placeStatus(places, i, all(done(count))));
-  expect(statuses(0)).toEqual(["open", "locked", "locked", "locked", "comingSoon"]);
-  expect(statuses(1)).toEqual(["open", "open", "locked", "locked", "comingSoon"]);
-  expect(statuses(2)).toEqual(["open", "open", "open", "locked", "comingSoon"]);
-  expect(statuses(4)).toEqual(["open", "open", "open", "open", "comingSoon"]);
+  const statuses = (count: number) => [0, 1, 2, 3, 4, 5].map((i) => placeStatus(places, i, all(done(count))));
+  expect(statuses(0)).toEqual(["open", "locked", "locked", "locked", "locked", "comingSoon"]);
+  expect(statuses(1)).toEqual(["open", "open", "locked", "locked", "locked", "comingSoon"]);
+  expect(statuses(2)).toEqual(["open", "open", "open", "locked", "locked", "comingSoon"]);
+  expect(statuses(5)).toEqual(["open", "open", "open", "open", "open", "comingSoon"]);
 });
 
 describe("shop", () => {

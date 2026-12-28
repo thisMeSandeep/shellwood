@@ -4,6 +4,7 @@ import { villageLayout } from "../../src/content/village/layout.ts";
 import { villageGround } from "./background.ts";
 import { buildingImages } from "./buildings.ts";
 import { Canvas } from "./canvas.ts";
+import { castleGround, castleImages } from "./castle.ts";
 import { characterSheets } from "./characters.ts";
 import { factoryGround, factoryImages } from "./factory.ts";
 import { libraryGround, libraryImages } from "./library.ts";
@@ -17,7 +18,7 @@ const out = new URL("../../public/images/", import.meta.url);
 mkdirSync(out, { recursive: true });
 const save = (name: string, image: Canvas) => writeFileSync(new URL(`${name}.png`, out), image.toPng());
 
-const objectImages = { ...natureImages(), ...smallImages(), ...buildingImages(), ...workshopImages(), ...libraryImages(), ...factoryImages() };
+const objectImages = { ...natureImages(), ...smallImages(), ...buildingImages(), ...workshopImages(), ...libraryImages(), ...factoryImages(), ...castleImages() };
 for (const [name, image] of Object.entries({ ...objectImages, ...markerImages(), ...characterSheets() })) save(name, image);
 
 save("world", world());
@@ -26,6 +27,7 @@ save("village", ground);
 save("workshop", workshopGround());
 save("library-ground", libraryGround());
 save("factory-ground", factoryGround());
+save("castle-ground", castleGround());
 
 // A still picture of the whole village, used behind the start screen.
 const scene = new Canvas(ground.width, ground.height);

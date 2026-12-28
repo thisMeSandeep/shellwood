@@ -8,7 +8,7 @@ This is the full list of what the game teaches: 7 modules, 45 stages. Each modul
 | 2 | Workshop | File System | 7 | `mkdir` `touch` `cp` `mv` `rm` `rmdir` and `*` | **Built** |
 | 3 | Library | Reading and Searching | 7 | `cat` `head` `tail` `grep` `find` `man` | **Built** |
 | 4 | Factory | Pipes and Text | 8 | `echo` `>` `>>` `\|` `wc` `sort` `uniq` `cut` | **Built** |
-| 5 | Castle | Permissions | 6 | `ls -l` `chmod` `whoami` `groups` `chown` `sudo` | Planned |
+| 5 | Castle | Permissions | 6 | `ls -l` `chmod` `whoami` `groups` `chown` `sudo` | **Built** |
 | 6 | Power Station | Processes | 6 | `ps` `top` `&` `jobs` `fg` `bg` `kill` | Planned |
 | 7 | Harbour | Networking | 6 | `hostname` `ip` `ping` `curl` `ssh` `scp` | Planned |
 
@@ -102,16 +102,18 @@ The Moon festival is close and every machine stands still. Each stage starts one
 
 **Problem:** People cannot open the rooms they need.
 **After this module the player can** read permissions, change them safely, and explain what `sudo` does.
-**Shell support:** Partly ready. `chmod` runs, and `chmod +x` really makes a script run. But `ls -l` always shows the same permissions, and files stay readable after `chmod 000`. `groups`, `chown` and `sudo` do not exist. We must simulate owners and permissions.
+**Shell support:** Built. The game adds owners, groups and permissions to the shell, and every command obeys them: a closed file cannot be read, a closed directory cannot be entered, only the owner can use `chmod`, and only `root` can use `chown`. `sudo` gives full power to one command and never asks for a password.
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|
-| 1. Read the lock | `ls -l` | What `-rw-r--r--` means: read, write, run, for the user, the group and others | Find the file that everyone can change |
-| 2. Give the key | `chmod +x file`, `./file` | Making a script runnable, and running it | Start the gate script |
+| 1. Read the lock | `ls -l` | What `-rw-r--r--` means: read, write, run, for the user, the group and others | Find the file that everyone can change, and read the note in it |
+| 2. Open the gate | `chmod +x file`, `./file` | Making a script runnable, and running it | Allow the gate script to run, and open the gate |
 | 3. Choose who enters | `chmod u+w`, `chmod g-w`, `chmod o-r` | Changing permission for one kind of person | Make a letter private |
 | 4. Locks by number | `chmod 644`, `chmod 755`, `chmod 600` | Read is 4, write is 2, run is 1 | Set the correct number on three files |
-| 5. Who owns it? | `whoami`, `groups`, `sudo command`, `sudo chown user file` | Users, groups, owners. `sudo` runs one command with full power, so use it with care. | Give a room back to its owner |
-| 6. Open the castle | Final task | | Repair the permissions so that each person can enter only their own room |
+| 5. Who owns it? | `whoami`, `groups`, `sudo command`, `sudo chown user file` | Users, groups, owners. `sudo` runs one command with full power, so use it with care. | Give the kitchen back to Rosa |
+| 6. A key for each room | Final task | | Repair the permissions so that each person can enter only their own room, then open the great door |
+
+The locks of the castle are all wrong. On the map, the bridge comes down, the pigeons return, the chests open, the kitchen lights up, and at the end the flags go up.
 
 ---
 
@@ -171,5 +173,5 @@ All of them work from the first stage.
 
 ## Order of work
 
-1. Decide how much to simulate for the Castle, then build it. It is the smallest of the three simulated modules.
-2. Build the Power Station and the Harbour last, because almost everything in them must be simulated.
+1. Build the Power Station. It needs a small list of pretend processes.
+2. Build the Harbour last. It needs pretend computers and addresses.

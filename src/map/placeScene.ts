@@ -107,7 +107,7 @@ export async function createPlaceScene(host: HTMLElement, options: SceneOptions)
 
   /** "change" runs from 0 to 1 while an object appears or disappears. */
   const things = layout.objects.map((object) => {
-    const s = sprite(object.image, object.x, object.y, standing, 1);
+    const s = sprite(object.image, object.x, object.y, object.flat ? ground : standing, 1);
     s.zIndex = object.y;
     s.visible = shows(object);
     return { object, s, shown: s.visible, change: 1 };

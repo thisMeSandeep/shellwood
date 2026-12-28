@@ -261,3 +261,7 @@ input[type="range"], input[type="radio"] { accent-color: var(--orange); }
   .sprite-happy, .world-clouds { animation: none; }
   .world-clouds.clearing { display: none; }
 }
+
+@media (max-width: 760px) {
+  .terminal .long-list { font-size: 0.67rem; line-height: 1.7; white-space: pre; overflow-x: auto; }
+}

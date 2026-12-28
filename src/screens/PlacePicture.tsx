@@ -9,7 +9,7 @@ export function PlacePicture({ layout, doneIds }: { layout: Layout; doneIds: str
   useEffect(() => {
     let closed = false;
     const finished = new Set(done.split(","));
-    const objects = layout.objects.filter((o) => isVisible(o, (id) => finished.has(id))).sort((a, b) => a.y - b.y);
+    const objects = layout.objects.filter((o) => isVisible(o, (id) => finished.has(id))).sort((a, b) => Number(b.flat ?? false) - Number(a.flat ?? false) || a.y - b.y);
     Promise.all([loadImage(layout.ground), ...objects.map((o) => loadImage(o.image))]).then(([ground, ...images]) => {
       const context = canvas.current?.getContext("2d");
       if (closed || !context) return;

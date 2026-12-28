@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { type GameShell, HOME, type ShellResult } from "../shell/gameShell.ts";
 
@@ -18,9 +19,13 @@ export function promptFor(cwd: string, plain?: boolean): string {
 
 /** On a narrow screen, help pages show each explanation below its option, so the columns do not break. */
 function fitHelp(command: string, text: string): string {
+  if (isLongList(command) && matchMedia("(max-width: 760px)").matches) return text.replace(/^([-dl][rwx-]{9} .*?) {2}( +\d+ \w{3} [ \d]\d )/gm, "$1$2");
   if (!/(^|[\s;|])man\s|--help/.test(command) || !matchMedia("(max-width: 760px)").matches) return text;
   return text.replace(/^ *(-.*?\S) {2,}(\S.*)$/gm, "  $1\n      $2");
 }
+
+/** The long list of ls has wide lines. On a narrow screen they become smaller and stay whole. */
+export const isLongList = (command: string): boolean => /\bls\s(.*\s)?-[a-zA-Z0-9]*l/.test(command);
 
 export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -79,8 +84,9 @@ export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
   const type = (text: string) => {
     const field = input.current;
     const at = field?.selectionStart ?? line.length, end = field?.selectionEnd ?? at;
-    setLine(line.slice(0, at) + text + line.slice(end));
-    requestAnimationFrame(() => field?.setSelectionRange(at + text.length, at + text.length));
+    // The cursor must move together with the text, or fast typing lands in the wrong place
+    flushSync(() => setLine(line.slice(0, at) + text + line.slice(end)));
+    field?.setSelectionRange(at + text.length, at + text.length);
   };
 
   return (
@@ -90,7 +96,7 @@ export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
           {entries.map((entry, i) => (
             <div key={i}>
               <div className="typed"><span className="prompt">{entry.prompt}</span> {entry.command}</div>
-              {entry.stdout && <pre>{fitHelp(entry.command, entry.stdout)}</pre>}
+              {entry.stdout && <pre className={isLongList(entry.command) ? "long-list" : undefined}>{fitHelp(entry.command, entry.stdout)}</pre>}
               {entry.stderr && <pre className="error-text">{entry.stderr}</pre>}
             </div>
           ))}

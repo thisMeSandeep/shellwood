@@ -9,6 +9,7 @@ export const blossom = ["#6b3a5e", "#93527f", "#b86f9f", "#d892bb", "#ecb5d2", "
 export const violetRoof = ["#2b2747", "#3f3a66", "#565084", "#6f69a0", "#8f8abc"];
 export const paleStone = ["#857d70", "#aaa190", "#c5bca8", "#d8d0bd", "#e9e3d3"];
 export const brick = ["#5a2a20", "#7c3f2e", "#a0573e", "#b96d4f", "#d08c6a"];
+export const castleStone = ["#56606e", "#76828f", "#94a0aa", "#b0bac0", "#ccd3d5"];
 export const flagstone = ["#6f7885", "#939ca6", "#abb3ba", "#c0c6cb", "#d8dcdd"];
 export const wood = ["#4a2a16", "#6b4222", "#8d5c30", "#ad7a45", "#c99a60", "#e0bb83"];
 export const orangeRoof = ["#7a3212", "#a4471a", "#c65f22", "#dd7a30", "#ee9a4c"];

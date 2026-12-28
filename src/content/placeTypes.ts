@@ -13,6 +13,7 @@ export interface Changing {
 export interface MapObject extends Changing {
   image: string;
   frames?: string[]; // moving pictures, shown one after another on the map
+  flat?: boolean; // lies on the ground, so everyone walks over it
   x: number; // centre of the bottom edge
   y: number;
 }
