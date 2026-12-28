@@ -302,6 +302,23 @@ const knight: Outfit = {
   },
 };
 
+const inventor: Outfit = {
+  top: ["#aeb8bd", "#dde3e4", "#f7f9f8"], legs: ["#4c5563", "#39414d"], boots: ["#5a3a22", "#8d5c30"], collar: ["#cbd3d6", "#f7f9f8"], scarf: false,
+  onClothes(c, d, y) {
+    const [coat, shade, tie] = ["#eef2f2", "#b9c3c7", "#d08a2c"];
+    if (d === "down") { c.rect(cx - 5, y + 8, 10, 7, coat); c.rect(cx, y + 3, 1, 12, shade); c.rect(cx - 2, y + 1, 4, 2, "#3b7f84"); c.rect(cx - 1, y + 2, 2, 5, "#3b7f84"); c.rect(cx - 5, y + 9, 3, 1, shade); c.rect(cx + 2, y + 9, 3, 1, shade); c.rect(cx + 3, y + 4, 1, 3, tie); }
+    if (d === "right") { c.rect(cx - 3, y + 8, 7, 7, coat); c.rect(cx + 2, y + 3, 1, 12, shade); c.rect(cx - 2, y + 9, 3, 1, shade); }
+    if (d === "up") { c.rect(cx - 5, y + 8, 10, 7, coat); c.rect(cx, y + 9, 1, 6, shade); c.rect(cx - 3, y + 7, 6, 1, shade); }
+  },
+  onHead(c, d, y) {
+    // A leather strap with brass goggles
+    const [strap, brass, glass] = ["#6b4222", "#d08a2c", "#8fd0d6"], side = d === "right";
+    c.rect(cx - 8, y + 1, side ? 13 : 16, 2, strap);
+    if (d === "down") for (const x of [cx - 7, cx + 1]) { c.box(x, y - 1, 6, 6, glass, brass); c.set(x + 1, y, "#eafcfb"); c.set(x + 2, y, "#eafcfb"); }
+    if (side) { c.box(cx + 2, y - 1, 6, 6, glass, brass); c.set(cx + 3, y, "#eafcfb"); }
+  },
+};
+
 const people: Record<string, Person> = {
   "explorer-1": { hair: ["#4a2817", "#74421f", "#a4662f"], skin: ["#d79a6e", "#f3c79b", "#ec9f80"], eyes: "#33404a" },
   "explorer-2": { hair: ["#2a1c22", "#46303a", "#73505a"], skin: ["#a3683f", "#c88c5c", "#c9704f"], eyes: "#2b2320", longHair: true },
@@ -325,6 +342,7 @@ export const characterSheets = (): Record<string, Canvas> => ({
   "outfit-librarian": outfitSheet(librarian),
   "outfit-engineer": outfitSheet(engineer),
   "outfit-knight": outfitSheet(knight),
+  "outfit-inventor": outfitSheet(inventor),
   mira: wholeSheet(
     { hair: ["#9a8d92", "#c9bdbd", "#eee6e0"], skin: ["#d79a6e", "#f6d0a8", "#ec9f80"], eyes: "#3d6b3c", longHair: true, bun: "#d9573d" },
     { top: ["#4a6b2c", "#6f9440", "#9bbb5d"], legs: ["#5c4632", "#47361f"], boots: brownBoots, collar: ["#e3cda3", "#f8ecd0"], scarf: true, dress: true },

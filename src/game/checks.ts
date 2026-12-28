@@ -20,6 +20,12 @@ export async function checkPasses(check: Check, shell: GameShell, result: ShellR
       const { owner, letters } = await shell.lockOf(check.path);
       return (!check.owner || owner === check.owner) && [...(check.letters ?? "")].every((letter, i) => letter === "?" || letter === letters[i]);
     }
+    case "process": {
+      const process = shell.findProcess(check.name);
+      return check.running ? process !== null && !process.paused && (!check.background || process.background) : process === null;
+    }
+    case "key":
+      return result.key === check.key && result.program === check.program;
     case "commandOutput":
       return result.exitCode === 0
         && result.command.split(/[\s;|&()]+/).includes(check.commandName)
@@ -37,10 +43,12 @@ export async function allChecksPass(checks: Check[], shell: GameShell, result: S
   return true;
 }
 
-/** Extra spaces do not matter, and neither do missing spaces around pipes and arrows. */
-const tidy = (command: string) => command.replace(/\s*(2?>>?|\|)\s*/g, " $1 ").trim().replace(/\s+/g, " ");
+/** Extra spaces do not matter, and neither do missing spaces around pipes, arrows and a single &. */
+const tidy = (command: string) => command.replace(/\s*(2?>>?|\||(?<![&>])&(?![&>\d]))\s*/g, " $1 ").trim().replace(/\s+/g, " ");
 
 export function practiceStepDone(step: PracticeStep, result: ShellResult): boolean {
+  if (tidy(result.command) !== tidy(step.command) || result.key !== step.key) return false;
+  if (step.key) return true;
   const stopped = result.exitCode === 130;
-  return !stopped && (result.exitCode !== 0) === Boolean(step.fails) && tidy(result.command) === tidy(step.command);
+  return !stopped && (result.exitCode !== 0) === Boolean(step.fails);
 }

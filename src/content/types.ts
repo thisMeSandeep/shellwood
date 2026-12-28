@@ -1,4 +1,5 @@
 import type { Point } from "../map/path.ts";
+import type { Key, Programs } from "../shell/processes.ts";
 
 export interface Stage {
   id: string; // never change after release; saved progress uses it
@@ -11,6 +12,7 @@ export interface Stage {
   plainPrompt?: boolean; // hide the current directory from the prompt
   files: Record<string, string>;
   locks?: Record<string, string>; // owner, group and permissions of some paths, such as "rosa:cooks rw-r-----"
+  programs?: Programs; // what is running, and what the scripts do
   learn: { lines: string[]; example?: Example; recap?: { command: string; meaning: string }[] };
   practice?: { startDirectory: string; steps: PracticeStep[] };
   task: {
@@ -19,7 +21,7 @@ export interface Stage {
     discovery?: string; // what Mira says about the thing the player found
     hints: string[];
     checks: Check[];
-    solution: string[]; // used by the automated test
+    solution: string[]; // used by the automated test; keys such as "Ctrl+C" are pressed, not typed
   };
   quiz: QuizQuestion[];
 }
@@ -35,6 +37,7 @@ export interface PracticeStep {
   instruction: string;
   command: string;
   fails?: boolean; // the command must show an error here
+  key?: Key; // the player ends or pauses the program with this key
 }
 
 export interface QuizQuestion {
@@ -54,6 +57,10 @@ export type Check =
   | { type: "file"; path: string; includes?: string[]; excludes?: string[]; exactly?: string }
   /** Looks at the owner and the permissions. "?" stands for any letter, as in "rwx??????". */
   | { type: "lock"; path: string; owner?: string; letters?: string }
+  /** Looks at a program by its name: is it running, and in the background? */
+  | { type: "process"; name: string; running: boolean; background?: boolean }
+  /** The player just pressed this key while this program was in front. */
+  | { type: "key"; key: Key; program: string }
   | { type: "commandOutput"; commandName: string; includes: string }
   /** Looks only at what was printed, so any command that finds the answer is correct. */
   | { type: "output"; includes?: string[]; excludes?: string[]; exactly?: string };

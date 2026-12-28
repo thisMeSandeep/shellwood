@@ -111,6 +111,14 @@ test("cd walks the character to the directory's place", async ({ page }) => {
   await type(page, "sleep 30");
   await expect(page.getByRole("button", { name: /Stop/ })).toBeVisible();
   await page.keyboard.press("Control+c");
+  await expect(page.getByRole("log")).toContainText("^C");
+  await expect(page.getByRole("button", { name: /Stop/ })).toBeHidden();
+  await type(page, "echo ready");
+  await expect(page.getByRole("log").locator("pre").last()).toHaveText("ready\n");
+  // A slow command that is not a program of its own, such as a loop
+  await type(page, "for i in 1 2 3; do sleep 9; done");
+  await expect(page.getByRole("button", { name: /Stop/ })).toBeVisible();
+  await page.keyboard.press("Control+c");
   await expect(page.getByText("Command stopped.")).toBeVisible();
   await page.getByRole("button", { name: "Reset files" }).click();
   await arrivesAt("market");

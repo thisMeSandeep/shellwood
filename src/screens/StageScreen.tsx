@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { RichText } from "../app/RichText.tsx";
 import { playEffect } from "../audio/audio.ts";
 import type { Place } from "../content/placeTypes.ts";
@@ -7,7 +7,7 @@ import type { PlayerRecord } from "../database/saves.ts";
 import { allChecksPass, practiceStepDone } from "../game/checks.ts";
 import type { Attempt, RewardItem, Stars } from "../game/rewards.ts";
 import { HOME, type ShellResult, createGameShell } from "../shell/gameShell.ts";
-import { Terminal, isLongList, promptFor } from "../terminal/Terminal.tsx";
+import { Terminal, isWideTable, promptFor } from "../terminal/Terminal.tsx";
 import { StageScene } from "./StageScene.tsx";
 
 export interface FinishedStage { stars: Stars; items: RewardItem[]; newTitle: string | null }
@@ -50,8 +50,9 @@ export function StageScreen({ place, doneIds, stage, number, player, alreadyComp
   // A new shell for each part, and again after every reset
   const shell = useMemo(() => {
     void resets;
-    return createGameShell(stage.files, part === "learn" ? HOME : startDirectory, stage.locks);
+    return createGameShell(stage.files, part === "learn" ? HOME : startDirectory, stage.locks, stage.programs);
   }, [stage, part, startDirectory, resets]);
+  useEffect(() => () => shell.stopAll(), [shell]);
 
   const finish = async (firstTryQuizIds: string[]) => {
     if (saving) return;
@@ -115,7 +116,7 @@ export function StageScreen({ place, doneIds, stage, number, player, alreadyComp
           <h2>{example ? "Example" : "Commands you know"}</h2>
           {example && line > 0 && <>
             <div className="typed"><span className="prompt">{promptFor(example.directory ?? HOME, stage.plainPrompt)}</span> {example.command}</div>
-            {example.output && <pre className={isLongList(example.command) ? "long-list" : undefined}>{example.output}</pre>}
+            {example.output && <pre className={isWideTable(example.command) ? "wide-table" : undefined}>{example.output}</pre>}
             {example.endDirectory && <div className="typed"><span className="prompt">{promptFor(example.endDirectory)}</span></div>}
           </>}
           {recap && <dl>{recap.map((r) => <div key={r.command}><dt>{r.command}</dt><dd>{r.meaning}</dd></div>)}</dl>}

@@ -1,6 +1,7 @@
 import { flushSync } from "react-dom";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { type GameShell, HOME, type ShellResult } from "../shell/gameShell.ts";
+import type { Key } from "../shell/processes.ts";
 
 interface Props {
   shell: GameShell;
@@ -9,7 +10,8 @@ interface Props {
   onResult: (result: ShellResult) => void;
 }
 
-interface Entry { prompt: string; command: string; stdout: string; stderr: string }
+/** Without a prompt, it is something that a background program said. */
+interface Entry { prompt?: string; command: string; stdout: string; stderr: string; notice?: string }
 
 export function promptFor(cwd: string, plain?: boolean): string {
   if (plain) return "$";
@@ -17,20 +19,29 @@ export function promptFor(cwd: string, plain?: boolean): string {
   return `player:${short}$`;
 }
 
-/** On a narrow screen, help pages show each explanation below its option, so the columns do not break. */
-function fitHelp(command: string, text: string): string {
-  if (isLongList(command) && matchMedia("(max-width: 760px)").matches) return text.replace(/^([-dl][rwx-]{9} .*?) {2}( +\d+ \w{3} [ \d]\d )/gm, "$1$2");
-  if (!/(^|[\s;|])man\s|--help/.test(command) || !matchMedia("(max-width: 760px)").matches) return text;
+/** Makes wide output fit on a narrow screen. Help pages show each explanation below its option, so the columns do not break. */
+function fitTable(command: string, text: string): string {
+  const narrow = matchMedia("(max-width: 760px)").matches;
+  // The tables of ps and top lose the columns that no stage explains
+  if (narrow && /(^|[\s;|&])(ps|top)(\s|$)/.test(command)) {
+    return text.replace(/^(\S+ +\d+ +[\d.]+ +[\d.]+) +\d+ +\d+ \S+ +(\S+ +)\d\d:\d\d /gm, "$1 $2").replace(/ +VSZ +RSS TTY +STAT START/, " STAT")
+      .replace(/^( +\d+ \S+ +)20   0 +\d+ +\d+ +\d+ (?=[RST] )/gm, "$1").replace("PR  NI    VIRT    RES    SHR ", "");
+  }
+  if (isWideTable(command) && narrow) return text.replace(/^([-dl][rwx-]{9} .*?) {2}( +\d+ \w{3} [ \d]\d )/gm, "$1$2");
+  if (!/(^|[\s;|])man\s|--help/.test(command) || !narrow) return text;
   return text.replace(/^ *(-.*?\S) {2,}(\S.*)$/gm, "  $1\n      $2");
 }
 
-/** The long list of ls has wide lines. On a narrow screen they become smaller and stay whole. */
-export const isLongList = (command: string): boolean => /\bls\s(.*\s)?-[a-zA-Z0-9]*l/.test(command);
+/** Some commands print wide lines. On a narrow screen they become smaller and stay whole. */
+export const isWideTable = (command: string): boolean => /\bls\s(.*\s)?-[a-zA-Z0-9]*l|(^|[\s;|&])(ps|top|jobs|fg)(\s|$)/.test(command);
+const tableClass = (command: string) => (isWideTable(command) ? "wide-table" : undefined);
 
 export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [line, setLine] = useState("");
   const [busy, setBusy] = useState(false);
+  const [front, setFront] = useState<"job" | "top" | null>(null); // the program that runs now, if it needs its own keys
+  const [live, setLive] = useState<{ command: string; text: string } | null>(null); // what the running command has printed so far
   const [cwd, setCwd] = useState(shell.getCwd());
   const history = useRef<string[]>([]);
   const historyIndex = useRef(0);
@@ -38,19 +49,27 @@ export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
   const output = useRef<HTMLDivElement>(null);
   const prompt = promptFor(cwd, plainPrompt);
 
-  useEffect(() => { output.current?.scrollTo(0, output.current.scrollHeight); }, [entries, busy]);
+  useEffect(() => { output.current?.scrollTo(0, output.current.scrollHeight); }, [entries, busy, live]);
+  useEffect(() => shell.listen((event) => {
+    if (event.type === "front") setFront(event.program);
+    if (event.type === "output") setLive((old) => old && { ...old, text: `${old.text}${event.text}`.split("\n").slice(-300).join("\n") });
+    if (event.type === "screen") setLive((old) => old && { ...old, text: event.text });
+    if (event.type === "background") setEntries((old) => [...old, { command: "", stdout: event.text, stderr: "" }]);
+  }), [shell]);
   useEffect(() => { if (!busy && !finished) input.current?.focus({ preventScroll: true }); }, [busy, finished]);
 
   const run = async () => {
     const command = line;
     setLine("");
-    if (!command.trim()) return setEntries((old) => [...old, { prompt, command: "", stdout: "", stderr: "" }]);
+    if (!command.trim()) return setEntries((old) => [...old, { prompt, command: "", stdout: "", stderr: "", notice: shell.takeNotices() }]);
     history.current.push(command);
     historyIndex.current = history.current.length;
     if (command.trim() === "clear") return setEntries([]);
     setBusy(true);
+    setLive({ command, text: "" });
     const result = await shell.run(command);
-    setEntries((old) => [...old, { prompt, command, stdout: result.stdout, stderr: result.stderr }]);
+    setLive(null);
+    setEntries((old) => [...old, { prompt, command, stdout: result.stdout, stderr: result.stderr, notice: result.notice }]);
     setCwd(result.cwd);
     setBusy(false);
     onResult(result);
@@ -72,10 +91,12 @@ export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
     if (event.key === "ArrowUp") { event.preventDefault(); browse(-1); }
     else if (event.key === "ArrowDown") { event.preventDefault(); browse(1); }
     else if (event.key === "Tab" && !event.shiftKey && line) { event.preventDefault(); void finishWord(); }
+    else if (front === "top" && !event.ctrlKey && event.key.toLowerCase() === "q") { event.preventDefault(); shell.press("q"); }
+    else if (event.ctrlKey && event.key.toLowerCase() === "z") { event.preventDefault(); shell.press("Ctrl+Z"); }
     else if (event.ctrlKey && event.key.toLowerCase() === "l") { event.preventDefault(); setEntries([]); }
     else if (event.ctrlKey && event.key.toLowerCase() === "c" && !getSelection()?.toString()) {
       event.preventDefault();
-      if (busy) return shell.cancel();
+      if (busy) return shell.press("Ctrl+C");
       setEntries((old) => [...old, { prompt, command: `${line}^C`, stdout: "", stderr: "" }]);
       setLine("");
     }
@@ -89,27 +110,34 @@ export function Terminal({ shell, plainPrompt, finished, onResult }: Props) {
     field?.setSelectionRange(at + text.length, at + text.length);
   };
 
+  const keys: [Key, string][] = front === "top" ? [["q", "Leave (q)"]] : front === "job" ? [["Ctrl+C", "Stop (Ctrl+C)"], ["Ctrl+Z", "Pause (Ctrl+Z)"]] : [["Ctrl+C", "Stop (Ctrl+C)"]];
+
   return (
     <section className="terminal" aria-label="Terminal" onClick={() => { if (!getSelection()?.toString()) input.current?.focus(); }}>
       <div className="terminal-output" ref={output}>
         <div role="log">
           {entries.map((entry, i) => (
             <div key={i}>
-              <div className="typed"><span className="prompt">{entry.prompt}</span> {entry.command}</div>
-              {entry.stdout && <pre className={isLongList(entry.command) ? "long-list" : undefined}>{fitHelp(entry.command, entry.stdout)}</pre>}
+              {entry.prompt && <div className="typed"><span className="prompt">{entry.prompt}</span> {entry.command}</div>}
+              {entry.stdout && <pre className={tableClass(entry.command)}>{fitTable(entry.command, entry.stdout)}</pre>}
               {entry.stderr && <pre className="error-text">{entry.stderr}</pre>}
+              {entry.notice && <pre className="wide-table">{entry.notice}</pre>}
             </div>
           ))}
+          {live && <>
+            <div className="typed"><span className="prompt">{prompt}</span> {live.command}</div>
+            {live.text && <pre className={tableClass(live.command)}>{fitTable(live.command, live.text)}</pre>}
+          </>}
         </div>
         <form onSubmit={(event) => { event.preventDefault(); if (!busy) void run(); }}>
-          <label className="prompt" htmlFor="command">{prompt}</label>
+          {!busy && <label className="prompt" htmlFor="command">{prompt}</label>}
           <input id="command" ref={input} value={line} readOnly={busy} aria-label="Command" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
             enterKeyHint="go" onKeyDown={keyDown} onChange={(event) => setLine(event.target.value)} />
-          {busy && <button type="button" className="button small" onClick={shell.cancel}>Stop (Ctrl+C)</button>}
+          {busy && keys.map(([key, label]) => <button key={key} type="button" className="button small" onPointerDown={(e) => e.preventDefault()} onClick={() => shell.press(key)}>{label}</button>)}
         </form>
       </div>
       <div className="phone-keys">
-        {[["Tab", finishWord], ["Up", () => browse(-1)], ...["/", "-", ".", "~", "|", ">"].map((k) => [k, () => type(k)] as const)].map(([label, action]) => (
+        {[["Tab", finishWord], ["Up", () => browse(-1)], ...["/", "-", ".", "~", "|", ">", "&"].map((k) => [k, () => type(k)] as const)].map(([label, action]) => (
           <button key={label as string} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => void (action as () => unknown)()}>{label as string}</button>
         ))}
       </div>

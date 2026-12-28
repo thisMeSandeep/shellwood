@@ -10,7 +10,7 @@ A free 2D browser game for learning Linux commands. Each module is a place on a 
 
 ### In version 1
 
-- World map with 7 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 7 stages), the **Library** (Reading and Searching, 7 stages), the **Factory** (Pipes and Text, 8 stages) and the **Castle** (Permissions, 6 stages) can be played. The other 2 are shown as "Coming soon".
+- World map with 7 places. The **Village** (Navigation, 5 stages), the **Workshop** (File System, 7 stages), the **Library** (Reading and Searching, 7 stages), the **Factory** (Pipes and Text, 8 stages), the **Castle** (Permissions, 6 stages) and the **Power Station** (Processes, 6 stages) can be played. The Harbour is shown as "Coming soon".
 - A place opens when the place before it is finished. Clouds cover the places that are not open.
 - Each place has its own map, which changes after every finished stage.
 - Character selection and naming.
@@ -45,7 +45,7 @@ The theme is **exploration**. The player is a new explorer who arrives in a land
 | 6 | Power Station | Processes | Some machines will not stop |
 | 7 | Harbour | Networking | Ships cannot contact other harbours |
 
-- The world map shows both names, such as "Village: Navigation". The Village, the Workshop, the Library, the Factory and the Castle are playable in version 1.
+- The world map shows both names, such as "Village: Navigation". All places except the Harbour are playable in version 1.
 - One guide character, **Mira**, speaks in every stage. She is friendly, patient and brief.
 - Show the story introduction once, after the player is created: 3 short dialogue lines with a Skip button.
 - Story text must not delay learning. Use at most 2 story sentences before the first explanation in a stage.
@@ -197,7 +197,7 @@ learn -> practise -> task -> quiz -> result
 
 ### Terminal component
 
-Build it as a plain React component: a scrollable output area and a real HTML `<input>`. The simulated shell does not support full-screen programs, so a terminal emulator library is not needed. A real input also works with phone keyboards and screen readers.
+Build it as a plain React component: a scrollable output area and a real HTML `<input>`. Only `top` fills the screen, and it is drawn as plain text, so a terminal emulator library is not needed. A real input also works with phone keyboards and screen readers.
 
 Required:
 
@@ -207,6 +207,7 @@ Required:
 - `Ctrl+L` and `clear` to clear the output
 - Errors in a different colour, together with their text
 - Only one command runs at a time; disable input until it finishes
+- Output of a running program appears line by line, and background programs can print between commands
 
 Render output as text, never as HTML.
 
@@ -221,14 +222,24 @@ interface ShellResult {
   stderr: string;
   exitCode: number;
   cwd: string;
+  key?: Key; // the key that ended or paused the program in front
+  program?: string; // the name of that program
+  notice?: string; // news about background jobs
 }
 
 interface GameShell {
   run(command: string): Promise<ShellResult>;
+  press(key: Key): void; // Ctrl+C, Ctrl+Z or q
+  listen(listener: (event: ShellEvent) => void): () => void; // live output
+  takeNotices(): string;
+  findProcess(name: string): { paused: boolean; background: boolean } | null;
+  stopAll(): void; // when the player leaves
   getCwd(): string;
   exists(path: string): Promise<boolean>;
   isDirectory(path: string): Promise<boolean>;
   readFile(path: string): Promise<string>;
+  lockOf(path: string): Promise<Lock>; // owner, group and permissions
+  complete(line: string): Promise<{ line: string; options: string[] }>; // for the Tab key
 }
 ```
 
@@ -251,7 +262,13 @@ These points were checked by running version 3.6.5.
 3. **`man` does not exist.** Add it with `defineCommand`. `man ls` should print the same text as `ls --help`.
 4. **`whoami` prints `user`.** Override it with `defineCommand` to print `player`.
 5. **Permissions are saved but never used**, and `groups`, `chown` and `sudo` do not exist. `src/shell/permissions.ts` puts a guard around the file system, so every command obeys owners and permissions. `src/shell/castleCommands.ts` adds the missing commands and shows the real owners in `ls -l`.
-6. **Size:** the shell adds about 380 KB compressed. Load it only when a stage opens.
+6. **There are no processes.** Every command runs to its end before it returns, `&` waits, and `ps`, `top`, `jobs`, `fg`, `bg` and `kill` do not exist. `src/shell/processes.ts` adds them:
+   - `gameShell.ts` splits a line at `;`, `&`, `&&` and `||`, but only if a part starts or moves a program. All other lines go to the library in one piece.
+   - A stage lists the scripts that keep running in `programs.machines`. The script file is only for reading. A script that is not in the list runs in the library, which stops after 4 seconds.
+   - The terminal listens to the shell for live output. A program in front ends with `Ctrl+C`, pauses with `Ctrl+Z`, and `top` closes with `q`. The same keys are buttons, for phones.
+   - Leaving a stage or pressing "Reset files" stops every program.
+   - A program inside a pipe, such as `./fan.sh | head`, cannot run live.
+7. **Size:** the shell adds about 380 KB compressed. Load it only when a stage opens.
 
 Set `HOME` to `/home/player`.
 
@@ -290,6 +307,7 @@ interface Stage {
   mapPosition: { x: number; y: number }; // art pixels
   files: Record<string, string>; // absolute path -> content
   locks?: Record<string, string>; // absolute path -> "owner:group rw-r--r--"
+  programs?: Programs; // the processes that are running, and what each script does
   learn: { lines: string[]; example?: { command: string; output: string; directory?: string } };
   practice?: { startDirectory: string; steps: PracticeStep[] };
   task: {
@@ -305,6 +323,7 @@ interface PracticeStep {
   instruction: string;
   command: string;
   fails?: boolean; // the command must show an error here
+  key?: "Ctrl+C" | "Ctrl+Z" | "q"; // the player ends or pauses the program with this key
 }
 
 interface QuizQuestion {
@@ -321,6 +340,8 @@ type Check =
   | { type: "missing"; path: string }
   | { type: "fileContains"; path: string; text: string }
   | { type: "commandOutput"; commandName: string; includes: string }
+  | { type: "process"; name: string; running: boolean; background?: boolean }
+  | { type: "key"; key: "Ctrl+C" | "Ctrl+Z" | "q"; program: string } // the key that ended or paused a program
   | { type: "lock"; path: string; owner?: string; letters?: string } // "?" in letters stands for any letter
   | { type: "file"; path: string; includes?: string[]; excludes?: string[]; exactly?: string } // what is in a file
   | { type: "output"; includes?: string[]; excludes?: string[]; exactly?: string }; // any command that prints the answer
@@ -387,7 +408,7 @@ Save the best star result.
 | 17 to 27 | Trailblazer |
 | 28 and above | Master Explorer |
 
-- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. Perfect play in all five places gives 5,775 points (level 24, Trailblazer) and 2,460 coins.
+- A perfect Village gives 600 points, which is level 3 (Traveller). Level 3 needs 500 points, so a player can make some mistakes and still get the title. Perfect play in all six places gives 7,350 points (level 30, Master Explorer) and 3,135 coins.
 - Show a short message with sound when the title changes.
 - Points never decrease. Coins decrease only through the shop.
 
@@ -407,6 +428,7 @@ Save the best star result.
 | Librarian | Outfit | 300, on sale after the Library is finished |
 | Engineer | Outfit | 350, on sale after the Factory is finished |
 | Knight | Outfit | 400, on sale after the Castle is finished |
+| Inventor | Outfit | 450, on sale after the Power Station is finished |
 
 - Both free characters are owned from the start, so the player can switch between them.
 - Every outfit works with every character.
@@ -414,7 +436,7 @@ Save the best star result.
 - Show a preview before purchase and ask for confirmation.
 - If the player has too few coins, disable the button and show how many more are needed.
 - A bought item is put on at once.
-- All items cost 2,100 coins, and the first five places pay at most 2,460. Each later module can add its own outfit.
+- All items cost 2,550 coins, and the first six places pay at most 3,135. Each later module can add its own outfit.
 
 ## 8. Saved data
 
@@ -594,7 +616,7 @@ After stage 5, Mira says: "You found it. You can now find your way anywhere in t
 - Every outfit has one sheet that fits every character, except Traveller Clothes, which have a colour for each character. All sheets must use the same frame size, order and position.
 - Animations: idle and walk in 4 directions. For celebrate, move the idle image up and down in code.
 - The shop and character screens show the same sprite sheets as layered images with CSS, not PixiJS.
-- Version 1 has 4 character sheets, 11 outfit sheets, 1 guide, 1 world map and 5 place map backgrounds.
+- Version 1 has 4 character sheets, 12 outfit sheets, 1 guide, 1 world map and 6 place map backgrounds.
 - The place map also needs separate images for its trees, buildings and lamps, plus small images for a leaf, bird, smoke and water movement. The lamp glow is made in code.
 - Draw all images in daylight, without lamp glow. The game adds night colours itself.
 - Use `image-rendering: pixelated` for sprites outside PixiJS, and scale sprites by whole numbers.
@@ -657,7 +679,7 @@ Do not play the error sound for failed terminal commands. Errors are a normal pa
 - Never show a state by colour alone; also use an icon or text.
 - Support widths from 360 px. On phones, the scene becomes smaller and the terminal keeps most of the space.
 - When the phone keyboard is open, the task description, the latest output and the input must all stay visible.
-- On phones, show a row of buttons above the keyboard for `Tab`, `Up`, `/`, `-`, `.`, `~`, `|` and `>`.
+- On phones, show a row of buttons above the keyboard for `Tab`, `Up`, `/`, `-`, `.`, `~`, `|`, `>` and `&`.
 - Turn off automatic capital letters, autocorrect and spell check on the terminal input.
 
 ## 13. Folder structure
@@ -701,7 +723,7 @@ Play stages 1 to 5 after step 3, before spending time on art. If learning is not
 
 ## 15. Done when
 
-- A new player can create a character and finish all stages of the Village, the Workshop, the Library, the Factory and the Castle.
+- A new player can create a character and finish all stages of the Village, the Workshop, the Library, the Factory, the Castle and the Power Station.
 - After a page refresh, name, progress, coins, inventory and selected outfit are unchanged.
 - Each task accepts different correct solutions, such as `cd village/market` or two separate `cd` commands.
 - Replaying a perfect stage gives no more coins. Replaying an imperfect stage can pay only the missing rewards.

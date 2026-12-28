@@ -1,6 +1,7 @@
 import { Bash, InMemoryFs, defineCommand } from "just-bash/browser";
 import { castleCommands } from "./castleCommands.ts";
 import { HOME, type Lock, guardFiles } from "./permissions.ts";
+import { type Key, type Programs, type ShellEvent, createProcesses, splitLine } from "./processes.ts";
 
 export { HOME };
 
@@ -10,11 +11,21 @@ export interface ShellResult {
   stderr: string;
   exitCode: number;
   cwd: string;
+  key?: Key; // the key that ended or paused the program in front
+  program?: string; // the name of that program
+  notice?: string; // news about background jobs
 }
 
 export interface GameShell {
   run(command: string): Promise<ShellResult>;
-  cancel(): void;
+  /** A key for the program in front. Ctrl+C also stops a slow command. */
+  press(key: Key): void;
+  /** Live output, while a program runs. Returns a function that stops listening. */
+  listen(listener: (event: ShellEvent) => void): () => void;
+  takeNotices(): string;
+  findProcess(name: string): { paused: boolean; background: boolean } | null;
+  /** Stops every program, when the player leaves. */
+  stopAll(): void;
   getCwd(): string;
   exists(path: string): Promise<boolean>;
   isDirectory(path: string): Promise<boolean>;
@@ -25,6 +36,8 @@ export interface GameShell {
 }
 
 const TIME_LIMIT = 4000;
+/** Commands that may start a program, or move one between the front and the background. */
+const MOVES = /^(sudo\s+)?(\S*\/\S+|(ba)?sh|sleep|fg|bg|top|%\S*)(\s|$)/;
 
 const man = defineCommand("man", async (args, context) => {
   const name = args[0];
@@ -36,14 +49,15 @@ const man = defineCommand("man", async (args, context) => {
   return { stdout: help.stdout, stderr: "", exitCode: 0 };
 });
 
-export function createGameShell(files: Record<string, string>, startDirectory: string, locks?: Record<string, string>): GameShell {
+export function createGameShell(files: Record<string, string>, startDirectory: string, locks?: Record<string, string>, programs?: Programs): GameShell {
   const raw = new InMemoryFs(files);
   const guard = guardFiles(raw, locks);
+  const processes = createProcesses(guard, raw, programs);
   const typed: string[] = [];
   const history = defineCommand("history", async () => ({
     stdout: typed.map((command, i) => `${String(i + 1).padStart(5)}  ${command}\n`).join(""), stderr: "", exitCode: 0,
   }));
-  const bash = new Bash({ fs: guard.fs, cwd: startDirectory, env: { HOME, USER: "player" }, customCommands: [...castleCommands(guard, raw), man, history] });
+  const bash = new Bash({ fs: guard.fs, cwd: startDirectory, env: { HOME, USER: "player" }, customCommands: [...castleCommands(guard, raw), ...processes.commands, man, history] });
   void raw.chmod("/tmp", 0o777).catch(() => undefined); // everyone may use /tmp
   let cwd = startDirectory;
   // Each exec() starts fresh, so the variables (with PWD and OLDPWD) are carried to the next command.
@@ -58,32 +72,55 @@ export function createGameShell(files: Record<string, string>, startDirectory: s
     }
   };
 
+  /** Runs a whole command in the library, from its start to its end. */
+  const exec = async (command: string): Promise<ShellResult> => {
+    const controller = new AbortController();
+    running = controller;
+    const timer = setTimeout(() => controller.abort(), TIME_LIMIT);
+    try {
+      const result = await bash.exec(command, { cwd, env, signal: controller.signal });
+      const stderr = guard.explain(result.stderr), next = result.env.PWD ?? cwd;
+      if (next !== cwd && !(await guard.canEnter(next))) {
+        return { command, stdout: result.stdout, stderr: `${stderr}bash: cd: ${command.match(/\bcd\s+([^\s;&|]+)/)?.[1] ?? next}: Permission denied\n`, exitCode: 1, cwd };
+      }
+      env = { ...env, ...result.env };
+      cwd = next;
+      if (controller.signal.aborted) return { command, stdout: result.stdout, stderr: "Command stopped.\n", exitCode: 130, cwd };
+      return { command, stdout: result.stdout, stderr, exitCode: result.exitCode, cwd };
+    } catch (error) {
+      const stderr = controller.signal.aborted ? "Command stopped.\n" : `${error instanceof Error ? error.message : String(error)}\n`;
+      return { command, stdout: "", stderr, exitCode: 130, cwd };
+    } finally {
+      clearTimeout(timer);
+      running = null;
+    }
+  };
+
   return {
     async run(command) {
-      const controller = new AbortController();
-      running = controller;
       typed.push(command);
       guard.begin();
-      const timer = setTimeout(() => controller.abort(), TIME_LIMIT);
-      try {
-        const result = await bash.exec(command, { cwd, env, signal: controller.signal });
-        const stderr = guard.explain(result.stderr), next = result.env.PWD ?? cwd;
-        if (next !== cwd && !(await guard.canEnter(next))) {
-          return { command, stdout: result.stdout, stderr: `${stderr}bash: cd: ${command.match(/\bcd\s+([^\s;&|]+)/)?.[1] ?? next}: Permission denied\n`, exitCode: 1, cwd };
-        }
-        env = { ...env, ...result.env };
-        cwd = next;
-        if (controller.signal.aborted) return { command, stdout: result.stdout, stderr: "Command stopped.\n", exitCode: 130, cwd };
-        return { command, stdout: result.stdout, stderr, exitCode: result.exitCode, cwd };
-      } catch (error) {
-        const stderr = controller.signal.aborted ? "Command stopped.\n" : `${error instanceof Error ? error.message : String(error)}\n`;
-        return { command, stdout: "", stderr, exitCode: 130, cwd };
-      } finally {
-        clearTimeout(timer);
-        running = null;
+      const line = processes.fillIn(command), parts = splitLine(line);
+      const result: ShellResult = { command, stdout: "", stderr: "", exitCode: 0, cwd };
+      // Only lines that start or move programs are read in parts. The library reads all others in one piece.
+      if (!parts?.some((p) => p.end === "&" || MOVES.test(p.text))) Object.assign(result, await exec(line), { command });
+      else for (const [i, part] of parts.entries()) {
+        const before = parts[i - 1]?.end;
+        if ((before === "&&" && result.exitCode !== 0) || (before === "||" && result.exitCode === 0)) continue;
+        const own = await processes.run(part, cwd, exec), next = own ?? (await exec(part.text));
+        if (!own && i < parts.length - 1) processes.show(next.stdout);
+        result.stdout += next.stdout;
+        result.stderr += next.stderr;
+        Object.assign(result, { exitCode: next.exitCode, key: next.key, program: next.program });
+        if (next.exitCode === 130 || next.key === "Ctrl+Z") break;
       }
+      return { ...result, cwd, notice: processes.takeNotices() };
     },
-    cancel: () => running?.abort(),
+    press(key) { if (!processes.press(key) && key === "Ctrl+C") running?.abort(); },
+    listen: processes.listen,
+    takeNotices: processes.takeNotices,
+    findProcess: processes.find,
+    stopAll: processes.stopAll,
     getCwd: () => cwd,
     exists: (path) => raw.exists(path),
     isDirectory,

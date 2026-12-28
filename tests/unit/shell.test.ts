@@ -1,14 +1,34 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { castle } from "../../src/content/castle/place.ts";
 import { factory } from "../../src/content/factory/place.ts";
 import { library } from "../../src/content/library/place.ts";
+import { power } from "../../src/content/power/place.ts";
 import { places } from "../../src/content/openPlaces.ts";
 import { allChecksPass, practiceStepDone } from "../../src/game/checks.ts";
-import { createGameShell } from "../../src/shell/gameShell.ts";
+import { type GameShell, type ShellResult, createGameShell } from "../../src/shell/gameShell.ts";
+import { type Key, splitLine } from "../../src/shell/processes.ts";
 
 const allStages = places.flatMap((p) => p.stages);
 const files = allStages[0].files;
 const open = (start = "/home/player") => createGameShell(files, start);
+
+const shellFor = (stage: (typeof allStages)[number], start: string) => createGameShell(stage.files, start, stage.locks, stage.programs);
+const isKey = (text?: string): text is Key => text === "q" || Boolean(text?.startsWith("Ctrl+"));
+/** Runs a command. Then it presses the key, or lets the time pass until the command ends. */
+async function play(shell: GameShell, command: string, key?: string): Promise<ShellResult> {
+  let inFront = false;
+  const stop = shell.listen((event) => { if (event.type === "front") inFront = event.program !== null; });
+  let done = false;
+  const result = shell.run(command).finally(() => { done = true; });
+  while (!done && !inFront) await new Promise((resolve) => setTimeout(resolve, 0));
+  if (isKey(key)) shell.press(key);
+  for (let i = 0; !done && i < 20; i++) await vi.advanceTimersByTimeAsync(1000);
+  stop();
+  return result;
+}
+// Programs count the seconds with setInterval, and the tests turn its clock by hand
+beforeEach(() => { vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }); });
+afterEach(() => { vi.useRealTimers(); });
 
 describe("shell", () => {
   it("keeps the directory between commands", async () => {
@@ -51,7 +71,7 @@ describe("shell", () => {
   it("can stop a slow command and carry on", async () => {
     const shell = open();
     const slow = shell.run("sleep 30");
-    setTimeout(() => shell.cancel(), 30);
+    setTimeout(() => shell.press("Ctrl+C"), 30);
     expect((await slow).exitCode).toBe(130);
     expect((await shell.run("pwd")).stdout).toBe("/home/player\n");
   });
@@ -119,21 +139,116 @@ describe("permissions", () => {
   });
 });
 
+describe("processes", () => {
+  const p = "/home/player/p", loop = "#!/bin/bash\nwhile true; do echo go; sleep 1; done\n";
+  const lab = () => createGameShell({ [`${p}/go.sh`]: loop, [`${p}/slow.sh`]: loop, [`${p}/hard.sh`]: loop, [`${p}/closed.sh`]: loop }, p,
+    Object.fromEntries(["go", "slow", "hard"].map((n) => [`${p}/${n}.sh`, "player:player rwxr-xr-x"])), {
+      running: [{ pid: 100, user: "root", name: "lights", cpu: 1, memory: 1 }, { pid: 200, user: "player", name: "toy", cpu: 60, memory: 2 }],
+      machines: { [`${p}/go.sh`]: { says: ["go"] }, [`${p}/slow.sh`]: { says: ["one", "two"], once: true, lasts: 5, last: "end" }, [`${p}/hard.sh`]: { stubborn: true }, [`${p}/closed.sh`]: { says: ["no"] } },
+    });
+  it("splits a line only where a shell would", () => {
+    expect(splitLine("a & b && c; d || e &")!.map((x) => x.text + x.end)).toEqual(["a&", "b&&", "c;", "d||", "e&"]);
+    expect(splitLine("echo 'a & b' \"c;d\" \\& 2>&1 &> x # & y")!.map((x) => x.text + x.end)).toEqual(["echo 'a & b' \"c;d\" \\& 2>&1 &> x"]);
+    for (const line of ["for i in 1 2; do echo $i; done", "(a & b)", "a & & b", "&", "echo 'open", ""]) expect(splitLine(line)).toBeNull();
+  });
+  it("prints live, ends by itself, and stops with Ctrl+C", async () => {
+    const shell = lab(), seen: string[] = [];
+    shell.listen((e) => { if (e.type === "output") seen.push(e.text); });
+    expect(await play(shell, "./slow.sh")).toMatchObject({ stdout: "one\ntwo\nend\n", exitCode: 0, notice: "" });
+    expect(seen).toEqual(["one\n", "two\n", "end\n"]);
+    expect(await play(shell, "./go.sh", "Ctrl+C")).toMatchObject({ stdout: "go\n^C\n", exitCode: 130, key: "Ctrl+C", program: "go.sh" });
+    expect((await shell.run("jobs")).stdout).toBe("");
+  });
+  it("starts, lists, pauses and continues jobs", async () => {
+    const shell = lab();
+    expect((await shell.run("./go.sh &")).stdout).toBe("[1] 647\n");
+    expect((await shell.run("sleep 100 &")).stdout).toBe("[2] 654\n");
+    expect((await shell.run("jobs")).stdout).toBe("[1]-  Running                 ./go.sh &\n[2]+  Running                 sleep 100 &\n");
+    expect((await play(shell, "fg %1", "Ctrl+Z")).stdout).toBe("./go.sh\n^Z\n[1]+  Stopped                 ./go.sh\n");
+    expect(shell.findProcess("go.sh")).toEqual({ paused: true, background: true });
+    expect((await shell.run("bg")).stdout).toBe("[1]+ ./go.sh &\n");
+    expect(shell.findProcess("go.sh")!.paused).toBe(false);
+    expect((await shell.run("kill %1")).notice).toBe("[1]+  Terminated              ./go.sh\n");
+    expect((await shell.run("fg %7")).stderr).toBe("bash: fg: %7: no such job\n");
+    expect((await shell.run("kill -9 $!; jobs")).notice).toContain("Killed");
+    expect((await shell.run("bg")).stderr).toBe("bash: bg: current: no such job\n");
+  });
+  it("tells about a job that ended, before the next prompt", async () => {
+    const shell = lab(), heard: string[] = [];
+    shell.listen((e) => { if (e.type === "background") heard.push(e.text); });
+    await shell.run("./slow.sh &");
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(heard).toEqual(["one\n", "two\n", "end\n"]);
+    expect((await shell.run("pwd")).notice).toBe("[1]+  Done                    ./slow.sh\n");
+    expect(shell.takeNotices()).toBe("");
+    expect(await shell.run("echo hi &")).toMatchObject({ stdout: expect.stringMatching(/^\[1\] \d+\nhi\n$/), notice: "[1]+  Done                    echo hi\n" });
+  });
+  it("sends signals only where the user may", async () => {
+    const shell = lab();
+    expect((await shell.run("kill 100")).stderr).toBe("bash: kill: (100) - Operation not permitted\n");
+    expect((await shell.run("kill 999")).stderr).toBe("bash: kill: (999) - No such process\n");
+    expect((await shell.run("kill toy")).stderr).toBe("bash: kill: toy: arguments must be process or job IDs\n");
+    expect((await shell.run("kill")).exitCode).toBe(2);
+    await shell.run("./hard.sh &");
+    await shell.run("kill %1");
+    expect(shell.findProcess("hard.sh")).not.toBeNull();
+    await shell.run("kill -s KILL %1; kill 200");
+    expect([shell.findProcess("hard.sh"), shell.findProcess("toy")]).toEqual([null, null]);
+    await shell.run("sudo kill 100");
+    expect(shell.findProcess("lights")).toBeNull();
+    await shell.run("sudo kill -9 1 640");
+    expect([shell.findProcess("init"), shell.findProcess("bash")]).not.toContain(null);
+  });
+  it("prints the tables of ps and top, also in a pipe", async () => {
+    const shell = lab();
+    const lines = (await shell.run("ps aux")).stdout.split("\n");
+    expect(lines[0]).toBe("USER         PID %CPU %MEM     VSZ    RSS TTY      STAT START   TIME COMMAND");
+    expect(lines[2]).toBe("root         100  1.0  1.0   32048  10000 ?        S    09:00   1:02 lights");
+    expect((await shell.run("ps aux | grep toy | wc -l")).stdout.trim()).toBe("1");
+    expect((await shell.run("ps")).stdout).not.toContain("toy");
+    expect((await shell.run("top -b | sed -n 7p")).stdout).toMatch(/^ +200 player +20 .* R +[56]\d\.\d +2\.0 .* toy\n$/);
+    expect(await play(shell, "top", "q")).toMatchObject({ exitCode: 0, key: "q", program: "top" });
+    expect((await shell.run("top | head")).stderr).toContain("failed tty get");
+    expect((await shell.run("man kill")).stdout).toContain("force the process to end now");
+  });
+  it("respects permissions, arrows and the order of a line", async () => {
+    const shell = lab();
+    expect((await shell.run("./closed.sh")).stderr).toContain("Permission denied");
+    expect((await play(shell, "echo a; ./go.sh; echo b", "Ctrl+C")).stdout).toBe("a\ngo\n^C\n");
+    expect((await play(shell, "./slow.sh && echo good || echo bad")).stdout).toBe("one\ntwo\nend\ngood\n");
+    expect((await play(shell, "./slow.sh > out.txt")).stdout).toBe("");
+    expect(await shell.readFile(`${p}/out.txt`)).toBe("one\ntwo\nend\n");
+    expect((await shell.run("./go.sh > /no.txt &")).stderr).toBe("bash: /no.txt: Permission denied\n");
+    expect((await play(shell, "cd / && sleep 3")).cwd).toBe("/");
+  });
+  it("ends everything when the player leaves, without an answer", async () => {
+    const shell = lab();
+    let answered = false;
+    void shell.run("./go.sh").then(() => { answered = true; });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    shell.stopAll();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect([answered, shell.findProcess("go.sh"), vi.getTimerCount()]).toEqual([false, null, 0]);
+  });
+});
+
 describe("stages", () => {
   it.each(allStages)("$id: the solution completes the task, and not before the last command", async (stage) => {
-    const shell = createGameShell(stage.files, stage.task.startDirectory, stage.locks);
+    const shell = shellFor(stage, stage.task.startDirectory);
+    const commands = stage.task.solution.filter((c) => !isKey(c));
     for (const [i, command] of stage.task.solution.entries()) {
-      const passed = await allChecksPass(stage.task.checks, shell, await shell.run(command));
-      expect(passed).toBe(i === stage.task.solution.length - 1);
+      if (isKey(command)) continue;
+      const passed = await allChecksPass(stage.task.checks, shell, await play(shell, command, stage.task.solution[i + 1]));
+      expect(passed).toBe(command === commands.at(-1));
     }
   });
   it.each(allStages.filter((s) => s.practice))("$id: every practise step works", async (stage) => {
-    const shell = createGameShell(stage.files, stage.practice!.startDirectory, stage.locks);
-    for (const step of stage.practice!.steps) expect(practiceStepDone(step, await shell.run(step.command))).toBe(true);
+    const shell = shellFor(stage, stage.practice!.startDirectory);
+    for (const step of stage.practice!.steps) expect(practiceStepDone(step, await play(shell, step.command, step.key))).toBe(true);
   });
-  it.each([...library.stages, ...factory.stages, ...castle.stages].filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
+  it.each([...library.stages, ...factory.stages, ...castle.stages, ...power.stages].filter((s) => s.learn.example))("$id: the example shows what the command really prints", async (stage) => {
     const { command, output, directory } = stage.learn.example!;
-    expect((await createGameShell(stage.files, directory!, stage.locks).run(command)).stdout.trimEnd().replace(/\w{3} [ \d]\d \d\d:\d\d/, "DATE")).toBe(output.replace(/\w{3} [ \d]\d \d\d:\d\d/, "DATE"));
+    expect((await shellFor(stage, directory!).run(command)).stdout.trimEnd().replace(/\w{3} [ \d]\d \d\d:\d\d/, "DATE")).toBe(output.replace(/\w{3} [ \d]\d \d\d:\d\d/, "DATE"));
   });
   it.each([
     ["nav-ls", ["ls -A"]], ["nav-ls", ["cd ..", "ls -la village"]],
@@ -162,12 +277,17 @@ describe("stages", () => {
     ["cas-read", ["cd hall", "ls -l", "cat candles.txt"]], ["cas-run", ["chmod 755 gate.sh", "./gate.sh"]], ["cas-run", ["cd ..", "chmod u+x gate/gate.sh", "gate/gate.sh"]],
     ["cas-who", ["chmod g-rw,o-r secret.txt"]], ["cas-who", ["chmod 600 secret.txt"]], ["cas-number", ["chmod 644 *.txt", "chmod go-r diary.txt", "chmod a+rx,u+w music.sh"]],
     ["cas-owner", ["sudo chown -R rosa:cooks kitchen"]], ["cas-rooms", ["cd rooms", "sudo chmod go-rwx kitchen guardroom", "sudo chown rosa:cooks kitchen", "sudo chown hugo:guards guardroom", "cd ..", "chmod 755 open.sh", "./open.sh"]],
+    ["pow-ps", ["pgrep water-pump > pump.txt"]], ["pow-ps", ["cd ..", "ps -ef", "echo 305 >control/pump.txt"]], ["pow-top", ["ps aux --sort=-%cpu | head -n 3", "echo popcorn-maker>report.txt"]],
+    ["pow-stop", ["cd ..", "tests/test-bell.sh", "Ctrl+C"]], ["pow-stop", ["bash test-bell.sh", "Ctrl+C"]], ["pow-stop", ["./test-bell.sh", "Ctrl+Z", "fg", "Ctrl+C"]],
+    ["pow-jobs", ["./north-mill.sh", "Ctrl+Z", "bg", "./south-mill.sh&", "jobs -l"]], ["pow-jobs", ["./north-mill.sh & ./south-mill.sh &", "ps"]],
+    ["pow-kill", ["pkill -9 whistle"]], ["pow-kill", ["killall steam-whistle", "killall -9 steam-whistle"]], ["pow-kill", ["kill -KILL $(pgrep steam-whistle)"]],
+    ["pow-wheel", ["./generator.sh &", "pkill -9 right-wheel"]], ["pow-wheel", ["./generator.sh", "Ctrl+Z", "bg", "sudo kill -9 512"]],
     ["nav-letter", ["cd ..", "cd hall", "ls", "cd archive", "ls", "ls -a"]],
   ])("%s accepts another correct solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
-    const shell = createGameShell(stage.files, stage.task.startDirectory, stage.locks);
+    const shell = shellFor(stage, stage.task.startDirectory);
     let passed = false;
-    for (const command of commands) passed = await allChecksPass(stage.task.checks, shell, await shell.run(command));
+    for (const [i, command] of commands.entries()) if (!isKey(command)) passed = await allChecksPass(stage.task.checks, shell, await play(shell, command, commands[i + 1]));
     expect(passed).toBe(true);
   });
   it.each([
@@ -184,10 +304,14 @@ describe("stages", () => {
     ["cas-read", ["cat hall/*", "ls -l hall", "cat hall/clock.txt"]], ["cas-run", ["./gate.sh", "cat gate.sh", "bash gate.sh", "chmod +x gate.sh"]],
     ["cas-who", ["chmod o-r secret.txt", "chmod 000 secret.txt", "chmod 400 secret.txt"]], ["cas-number", ["chmod 777 diary.txt news.txt music.sh", "chmod 644 diary.txt news.txt music.sh"]],
     ["cas-owner", ["chown rosa kitchen", "sudo chown hugo kitchen", "sudo chmod 777 kitchen"]], ["cas-rooms", ["chmod +x open.sh", "./open.sh", "sudo chmod 700 rooms/kitchen rooms/guardroom", "./open.sh", "chown rosa rooms/kitchen"]],
+    ["pow-ps", ["echo 287 > pump.txt", "ps aux | grep water > pump.txt"]], ["pow-top", ["echo photo-album > report.txt", "ps aux > report.txt"]],
+    ["pow-stop", ["./fan.sh", "Ctrl+C", "./test-lamp.sh", "./test-pump.sh", "Ctrl+C", "./test-bell.sh", "Ctrl+Z"]], ["pow-jobs", ["./north-mill.sh &", "jobs", "./south-mill.sh", "Ctrl+Z", "jobs"]],
+    ["pow-kill", ["kill 417", "killall steam-whistle", "sudo kill 417", "kill -9 41"]], ["pow-kill", ["sudo pkill -9 't'"]],
+    ["pow-wheel", ["./generator.sh &", "kill 512", "pkill -9 wheel"]], ["pow-wheel", ["kill -9 512", "./generator.sh", "Ctrl+C"]],
   ])("%s refuses the wrong solution %j", async (id, commands) => {
     const stage = allStages.find((s) => s.id === id)!;
-    const shell = createGameShell(stage.files, stage.task.startDirectory, stage.locks);
-    for (const command of commands) expect(await allChecksPass(stage.task.checks, shell, await shell.run(command))).toBe(false);
+    const shell = shellFor(stage, stage.task.startDirectory);
+    for (const [i, command] of commands.entries()) if (!isKey(command)) expect(await allChecksPass(stage.task.checks, shell, await play(shell, command, commands[i + 1]))).toBe(false);
   });
   it("has unique stage ids, a map point and changes that name real stages", () => {
     expect(new Set(allStages.map((s) => s.id)).size).toBe(allStages.length);
@@ -211,7 +335,7 @@ describe("stages", () => {
   });
   it("plain ls does not reveal the hidden map", async () => {
     const stage = allStages[1];
-    const shell = createGameShell(stage.files, stage.task.startDirectory, stage.locks);
+    const shell = shellFor(stage, stage.task.startDirectory);
     expect(await allChecksPass(stage.task.checks, shell, await shell.run("ls"))).toBe(false);
   });
 });

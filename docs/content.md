@@ -9,7 +9,7 @@ This is the full list of what the game teaches: 7 modules, 45 stages. Each modul
 | 3 | Library | Reading and Searching | 7 | `cat` `head` `tail` `grep` `find` `man` | **Built** |
 | 4 | Factory | Pipes and Text | 8 | `echo` `>` `>>` `\|` `wc` `sort` `uniq` `cut` | **Built** |
 | 5 | Castle | Permissions | 6 | `ls -l` `chmod` `whoami` `groups` `chown` `sudo` | **Built** |
-| 6 | Power Station | Processes | 6 | `ps` `top` `&` `jobs` `fg` `bg` `kill` | Planned |
+| 6 | Power Station | Processes | 6 | `ps` `top` `&` `jobs` `fg` `bg` `kill` | **Built** |
 | 7 | Harbour | Networking | 6 | `hostname` `ip` `ping` `curl` `ssh` `scp` | Planned |
 
 **Shell support** says whether the simulated shell (`just-bash` 3.6.5) can already run the commands:
@@ -121,16 +121,18 @@ The locks of the castle are all wrong. On the map, the bridge comes down, the pi
 
 **Problem:** Some machines will not stop.
 **After this module the player can** see what is running, use the background, and stop a program.
-**Shell support:** Simulate. `ps`, `top` and `jobs` do not work. The game needs a small list of pretend processes that these commands read and change.
+**Shell support:** Built. The game has its own list of processes, which `ps`, `top`, `jobs`, `kill`, `pgrep`, `pkill` and `killall` read and change. Programs print while they run, `Ctrl+C` stops them, and `Ctrl+Z` pauses them. A user can stop only their own processes, except with `sudo`.
 
 | Stage | Commands | What the player learns | Task |
 |---|---|---|---|
-| 1. What is running? | `ps`, `ps aux` | A process is a running program. Each has a number, the PID. | Find the PID of the water pump |
-| 2. Watch the power | `top`, `q` to leave | Which process uses the most processor time and memory | Name the machine that uses too much power |
-| 3. Stop it now | `Ctrl+C` | Stopping the program in front of you | Stop a machine that never ends |
-| 4. Work in the background | `command &`, `jobs`, `Ctrl+Z`, `fg`, `bg` | Running something while you keep working | Start a slow machine and still use the terminal |
-| 5. Send a stop signal | `kill PID`, `kill -9 PID` | `kill` asks politely. `-9` forces the program to stop, so use it last. | Stop a machine that ignores a polite request |
-| 6. The runaway machine | Final task | | Find and stop the right process without stopping the lights |
+| 1. What is running? | `ps`, `ps aux` | A process is a running program. Each has a number, the PID. | Find the PID of the water pump, and write it into a file |
+| 2. Watch the power | `top`, `q` to leave | Which process uses the most processor time and memory | Write the name of the machine that uses the most processor time |
+| 3. Stop it now | `Ctrl+C` | Stopping the program in front of you | Run three tests, find the one that never ends, and stop it |
+| 4. Work in the background | `command &`, `jobs`, `Ctrl+Z`, `fg`, `bg` | Running something while you keep working | Run two windmills in the background at the same time |
+| 5. Send a stop signal | `kill PID`, `kill -9 PID` | `kill` asks politely. `-9` forces the program to stop, so use it last. | Stop a steam whistle that ignores a polite request |
+| 6. The runaway wheel | Final task | | Stop the right one of two wheels without stopping the lights, then start the generator in the background |
+
+On the map, the control board wakes up, the meter falls to green, the bell stops ringing, the windmills turn, the boiler calms down, and at the end the big hall and the power lines light up.
 
 ---
 
@@ -173,5 +175,4 @@ All of them work from the first stage.
 
 ## Order of work
 
-1. Build the Power Station. It needs a small list of pretend processes.
-2. Build the Harbour last. It needs pretend computers and addresses.
+1. Build the Harbour. It needs pretend computers and addresses.
