@@ -1,19 +1,15 @@
 import { Canvas, hash, noise, random } from "./canvas.ts";
-import { MAP_HEIGHT, MAP_WIDTH, entrance, exitPath, objects, pathCorners, shoreline, stagePositions } from "../../src/content/villageLayout.ts";
+import { type Layout, MAP_HEIGHT, MAP_WIDTH } from "../../src/content/placeTypes.ts";
+import { shoreline, villageLayout } from "../../src/content/village/layout.ts";
+import { mainPath } from "../../src/map/directories.ts";
 import { type Point, smoothPath } from "../../src/map/path.ts";
 import { flower, foliage, rock } from "./nature.ts";
 import { INK, bush, grass, stone, tile, water, wood } from "./palette.ts";
 
-const HALF_PATH = 15;
-
-export function mainPath(): Point[] {
-  const corners = [...entrance];
-  for (const [id, position] of Object.entries(stagePositions)) corners.push(...pathCorners[id], position);
-  return smoothPath(corners);
-}
+export const HALF_PATH = 15;
 
 /** For every pixel near a path: distance along it and signed distance from its centre. */
-function measure(path: Point[]): Map<number, { along: number; side: number }> {
+export function measure(path: Point[]): Map<number, { along: number; side: number }> {
   const found = new Map<number, { along: number; side: number }>();
   let along = 0;
   for (let i = 0; i < path.length - 1; i++) {
@@ -35,7 +31,7 @@ function measure(path: Point[]): Map<number, { along: number; side: number }> {
   return found;
 }
 
-function drawPath(c: Canvas, path: Point[], seed: number): void {
+export function drawPath(c: Canvas, path: Point[], seed: number): void {
   const pixels = measure(path);
   for (const [key, { along, side }] of pixels) {
     const x = key % MAP_WIDTH, y = Math.floor(key / MAP_WIDTH);
@@ -81,7 +77,26 @@ function drawBridge(c: Canvas): void {
   }
 }
 
-export function background(): Canvas {
+/** Soft shadows, falling to the lower right. Objects that come and go carry their own shadow. */
+export function castShadows(c: Canvas, layout: Layout): void {
+  const s = new Canvas(MAP_WIDTH, MAP_HEIGHT);
+  for (const o of layout.objects) {
+    if (o.from || o.until) continue;
+    const [rx, ry] = shadowSize(o.image);
+    s.ellipse(o.x + rx * 0.16, o.y - 2, rx, ry, (x, y) => (s.alpha(x, y) ? null : SHADOW));
+  }
+  for (let i = 3; i < s.data.length; i += 4) if (s.data[i]) s.data[i] = 78;
+  c.draw(s, 0, 0);
+}
+
+const SHADOW = "#33421c";
+const shadowSizes: Record<string, [number, number]> = { oak: [86, 24], cottage: [96, 16], cabin: [76, 14], hall: [118, 18], well: [36, 9] };
+function shadowSize(image: string): [number, number] {
+  return shadowSizes[image] ?? (image.startsWith("tree") ? [44, 13] : image.startsWith("birch") ? [28, 9] : image.startsWith("stall") ? [44, 8] : image === "fence" ? [52, 4] : image === "lamp" ? [9, 3] : [22, 6]);
+}
+
+export function villageGround(): Canvas {
+  const { objects, exitPath } = villageLayout;
   const c = new Canvas(MAP_WIDTH, MAP_HEIGHT);
   const next = random(5);
   for (let y = 0; y < MAP_HEIGHT; y++) for (let x = 0; x < MAP_WIDTH; x++) {
@@ -132,7 +147,7 @@ export function background(): Canvas {
 
   drawBridge(c);
   drawPath(c, smoothPath(exitPath), 21);
-  drawPath(c, mainPath(), 9);
+  drawPath(c, mainPath(villageLayout), 9);
 
   // Stepping stones from the doors to the path
   const steps = (points: number[][]) => points.forEach(([x, y]) => {
@@ -151,14 +166,6 @@ export function background(): Canvas {
     }
   }
 
-  // Soft shadows, falling to the lower right
-  const s = new Canvas(MAP_WIDTH, MAP_HEIGHT);
-  const sizes: Record<string, [number, number]> = { oak: [86, 24], cottage: [96, 16], cabin: [76, 14], hall: [118, 18], well: [36, 9] };
-  for (const o of objects) {
-    const [rx, ry] = sizes[o.image] ?? (o.image.startsWith("tree") ? [44, 13] : o.image.startsWith("birch") ? [28, 9] : o.image.startsWith("stall") ? [44, 8] : o.image === "fence" ? [52, 4] : o.image === "lamp" ? [9, 3] : [22, 6]);
-    s.ellipse(o.x + rx * 0.16, o.y - 2, rx, ry, (x, y) => (s.alpha(x, y) ? null : "#33421c"));
-  }
-  for (let i = 3; i < s.data.length; i += 4) if (s.data[i]) s.data[i] = 78;
-  c.draw(s, 0, 0);
+  castShadows(c, villageLayout);
   return c;
 }

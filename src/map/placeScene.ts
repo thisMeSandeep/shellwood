@@ -1,15 +1,17 @@
 import {
   Application, Container, Graphics, ImageSource, Particle, ParticleContainer, Rectangle, RenderTexture, Sprite, Texture, type Ticker,
 } from "pixi.js";
-import { MAP_HEIGHT, MAP_WIDTH, chimneys, entrance, lamps, objects, pathCorners, shoreline, stagePositions } from "../content/villageLayout.ts";
-import type { StageState } from "../game/progress.ts";
+import { type Changing, type Layout, MAP_HEIGHT, MAP_WIDTH, isVisible } from "../content/placeTypes.ts";
+import type { StageStates } from "../game/progress.ts";
 import { type TimeOfDay, lightAt } from "../game/timeOfDay.ts";
 import { FRAME_HEIGHT, FRAME_WIDTH } from "../sprites/frames.ts";
-import { type Point, nearestIndex, smoothPath } from "./path.ts";
-
-export type StageStates = Record<string, { state: StageState; stars: number }>;
+import { loadImage } from "../sprites/images.ts";
+import { mainPath } from "./directories.ts";
+import { nearestIndex } from "./path.ts";
 
 interface SceneOptions {
+  layout: Layout;
+  reveal: string | null; // a stage that was just finished: its changes appear after a moment
   characterId: string;
   startStageId: string | null; // null: the player is arriving for the first time
   states: StageStates;
@@ -18,9 +20,10 @@ interface SceneOptions {
   onStageClick: (stageId: string) => void;
   onWalkFinished: (stageId: string) => void;
   onStep: () => void;
+  onReveal: () => void;
 }
 
-export interface VillageScene {
+export interface PlaceScene {
   setStates(states: StageStates): void;
   setTimeOfDay(timeOfDay: TimeOfDay): void;
   walkTo(stageId: string): void;
@@ -32,17 +35,8 @@ const LIGHT_SCALE = 0.5;
 const LEAF_COUNT = 40;
 const MARKERS = ["stage-current", "stage-completed", "stage-locked", "star-full", "star-empty", "lock", "arrow", "leaf", "bird-1", "bird-2", "smoke", "glint"];
 
-function wholePath(): Point[] {
-  const corners = [...entrance];
-  for (const [id, position] of Object.entries(stagePositions)) corners.push(...pathCorners[id], position);
-  return smoothPath(corners);
-}
-
 async function loadTexture(name: string): Promise<Texture> {
-  const image = new Image();
-  image.src = `./images/${name}.png`;
-  await image.decode();
-  return new Texture({ source: new ImageSource({ resource: image, scaleMode: "nearest" }) });
+  return new Texture({ source: new ImageSource({ resource: await loadImage(name), scaleMode: "nearest" }) });
 }
 
 function glowTexture(): Texture {
@@ -58,8 +52,10 @@ function glowTexture(): Texture {
   return new Texture({ source: new ImageSource({ resource: canvas, scaleMode: "linear" }) });
 }
 
-export async function createVillageScene(host: HTMLElement, options: SceneOptions): Promise<VillageScene> {
-  const names = [...new Set([...objects.map((o) => o.image), ...MARKERS, "village", options.characterId])];
+export async function createPlaceScene(host: HTMLElement, options: SceneOptions): Promise<PlaceScene> {
+  const { layout } = options;
+  const { stagePositions } = layout;
+  const names = [...new Set([...layout.objects.flatMap((o) => [o.image, ...(o.frames ?? [])]), ...MARKERS, layout.ground, options.characterId])];
   const app = new Application();
   const density = Math.max(1, window.devicePixelRatio || 1);
   const [loaded] = await Promise.all([
@@ -90,16 +86,32 @@ export async function createVillageScene(host: HTMLElement, options: SceneOption
   const air = new Container();
   const lighting = new Container();
   const signs = new Container();
-  world.addChild(new Sprite(textures.village), ground, standing, air, lighting, signs);
+  world.addChild(new Sprite(textures[layout.ground]), ground, standing, air, lighting, signs);
   app.stage.addChild(world);
 
-  const glints = Array.from({ length: options.reducedMotion ? 0 : 34 }, (_, i) => {
-    const x = (i * 197) % 880;
-    const s = sprite("glint", x, 14 + ((i * 61) % Math.max(20, shoreline(x) - 40)), ground);
-    return { s, offset: i * 1.7 };
-  }).filter(({ s }) => Math.abs(s.x - 760) > 40 && s.y < shoreline(s.x) - 18);
+  const glints = options.reducedMotion ? [] : layout.glints.map((p, i) => ({ s: sprite("glint", p.x, p.y, ground), offset: i * 1.7 }));
 
-  for (const o of objects) sprite(o.image, o.x, o.y, standing, 1).zIndex = o.y;
+  let states = options.states;
+  let hidden = options.reveal && [...layout.objects, ...layout.lamps, ...layout.chimneys].some((o) => o.from === options.reveal || o.until === options.reveal) ? options.reveal : null;
+  const isDone = (id: string) => states[id].state === "completed" && id !== hidden;
+  const shows = (item: Changing) => isVisible(item, isDone);
+
+  /** "change" runs from 0 to 1 while an object appears or disappears. */
+  const things = layout.objects.map((object) => {
+    const s = sprite(object.image, object.x, object.y, standing, 1);
+    s.zIndex = object.y;
+    s.visible = shows(object);
+    return { object, s, shown: s.visible, change: 1 };
+  });
+  const updateThings = () => {
+    for (const thing of things) {
+      const shown = shows(thing.object);
+      if (shown === thing.shown) continue;
+      thing.shown = shown;
+      thing.change = options.reducedMotion ? 1 : 0;
+      thing.s.visible = shown || !options.reducedMotion;
+    }
+  };
 
   // ---- Stage points
   const points = Object.entries(stagePositions).map(([id, position]) => {
@@ -109,7 +121,6 @@ export async function createVillageScene(host: HTMLElement, options: SceneOption
     signs.addChild(sign);
     return { id, position, plate, sign };
   });
-  let states = options.states;
   const drawStates = () => {
     for (const { id, plate, sign } of points) {
       const { state, stars } = states[id];
@@ -135,7 +146,7 @@ export async function createVillageScene(host: HTMLElement, options: SceneOption
   player.addChild(shadow, body);
   standing.addChild(player);
 
-  const path = wholePath();
+  const path = mainPath(layout);
   const indexOf = (stageId: string) => nearestIndex(path, stagePositions[stageId]);
   let place = options.startStageId ? indexOf(options.startStageId) : 24;
   let walk: { target: number; stageId: string } | null = null;
@@ -181,7 +192,7 @@ export async function createVillageScene(host: HTMLElement, options: SceneOption
   resize();
 
   // ---- Air: leaves, smoke, birds
-  const golden = objects.filter((o) => o.image.includes("gold") && !o.image.startsWith("bush"));
+  const golden = layout.objects.filter((o) => /^(tree|birch)-(gold|red)$/.test(o.image));
   const leaves = new ParticleContainer({ texture: textures.leaf, dynamicProperties: { position: true, rotation: true, color: true } });
   const smoke = new ParticleContainer({ texture: textures.smoke, dynamicProperties: { position: true, vertex: true, color: true } });
   air.addChild(smoke, leaves);
@@ -190,7 +201,7 @@ export async function createVillageScene(host: HTMLElement, options: SceneOption
     leaves.addParticle(particle);
     return { particle, tree: golden[i % golden.length], life: Math.random() * 9, x: Math.random(), speed: 0.8 + Math.random() * 0.5 };
   });
-  const smokeState = chimneys.flatMap((chimney) => Array.from({ length: options.reducedMotion ? 0 : 7 }, (_, i) => {
+  const smokeState = layout.chimneys.flatMap((chimney) => Array.from({ length: options.reducedMotion ? 0 : 7 }, (_, i) => {
     const particle = new Particle({ texture: textures.smoke, anchorX: 0.5, anchorY: 0.5, alpha: 0 });
     smoke.addParticle(particle);
     return { particle, chimney, offset: i / 7 };
@@ -214,13 +225,13 @@ export async function createVillageScene(host: HTMLElement, options: SceneOption
     return s;
   };
   const current = () => points.find((p) => states[p.id].state === "current");
-  const pools = lamps.map((lamp, i) => ({ s: makeGlow(lamp.x, lamp.y, lamp.radius, lightScene, LIGHT_SCALE), radius: lamp.radius, offset: i * 2.3 }));
+  const pools = layout.lamps.map((lamp, i) => ({ lamp, s: makeGlow(lamp.x, lamp.y, lamp.radius, lightScene, LIGHT_SCALE), radius: lamp.radius, offset: i * 2.3 }));
   const stagePool = makeGlow(0, 0, 60, lightScene, LIGHT_SCALE);
   const darkness = new Sprite(lightMap);
   darkness.scale.set(1 / LIGHT_SCALE);
   darkness.blendMode = "multiply";
   const halos = new Container();
-  for (const lamp of lamps) makeGlow(lamp.x, lamp.y, lamp.radius * 0.45, halos, 1);
+  const haloSprites = layout.lamps.map((lamp) => ({ lamp, s: makeGlow(lamp.x, lamp.y, lamp.radius * 0.45, halos, 1) }));
   lighting.addChild(darkness, halos);
   let timeOfDay = options.timeOfDay;
 
@@ -230,6 +241,7 @@ export async function createVillageScene(host: HTMLElement, options: SceneOption
     lighting.visible = light.glow > 0 || light.color.some((c) => c < 255);
     if (!lighting.visible) return;
     lightColor.tint = (light.color[0] << 16) | (light.color[1] << 8) | light.color[2];
+    for (const { lamp, s } of [...pools, ...haloSprites]) s.visible = shows(lamp);
     for (const { s, radius, offset } of pools) {
       const flicker = options.reducedMotion ? 1 : 1 + Math.sin(time * 7 + offset) * 0.02 + Math.sin(time * 2.3 + offset * 3) * 0.03;
       s.width = s.height = radius * 2 * LIGHT_SCALE * flicker;
@@ -277,6 +289,17 @@ export async function createVillageScene(host: HTMLElement, options: SceneOption
     if (place === walk.target) finishWalk();
   };
 
+  let revealIn: number | null = hidden ? (options.reducedMotion ? 0 : 0.8) : null;
+  let waitingWalk: string | null = null;
+  const startWalk = (stageId: string) => {
+    dragged = false;
+    walk = { target: indexOf(stageId), stageId };
+    if (options.reducedMotion || place === walk.target) {
+      finishWalk();
+      if (options.reducedMotion) { camera.x = player.x; camera.y = player.y; }
+    }
+  };
+
   const update = (ticker: Ticker) => {
     const seconds = Math.min(0.1, ticker.deltaMS / 1000);
     time += seconds;
@@ -308,13 +331,34 @@ export async function createVillageScene(host: HTMLElement, options: SceneOption
       puff.particle.x = puff.chimney.x + t * 20 + Math.sin(t * 6 + puff.offset * 9) * 4;
       puff.particle.y = puff.chimney.y - 28 - t * 52 + 8;
       puff.particle.scaleX = puff.particle.scaleY = 0.6 + t * 1.2;
-      puff.particle.alpha = Math.min(t * 5, 1 - t) * 0.6;
+      puff.particle.alpha = shows(puff.chimney) ? Math.min(t * 5, 1 - t) * 0.6 : 0;
     }
     for (const { s, offset } of birds) {
       const t = (time + offset * 1.1) % 34;
       s.visible = lightAt(timeOfDay).glow < 0.5;
       s.position.set(-60 + t * 62 - offset * 20, 300 - t * 7 + offset * 17 + Math.sin(time * 1.4 + offset) * 6);
       s.texture = textures[Math.floor(time * 5 + offset) % 2 ? "bird-1" : "bird-2"];
+    }
+    for (const thing of things) {
+      const { object, s } = thing;
+      if (object.frames && !options.reducedMotion) s.texture = textures[object.frames[Math.floor(time * 8) % object.frames.length]];
+      if (thing.change === 1) continue;
+      thing.change = Math.min(1, thing.change + seconds * 2);
+      const t = thing.change;
+      if (thing.shown) s.scale.set(1, 1 - (1 - t) ** 2 * Math.cos(t * 9)); // springs up from the ground
+      else s.alpha = 1 - t;
+      if (t === 1) { s.scale.set(1); s.alpha = 1; s.visible = thing.shown; }
+    }
+    if (revealIn !== null && (revealIn -= seconds) <= 0) {
+      if (hidden) {
+        hidden = null;
+        updateThings();
+        options.onReveal();
+        revealIn = 1.3; // time to look before walking on
+      } else {
+        revealIn = null;
+        if (waitingWalk) startWalk(waitingWalk);
+      }
     }
     drawLight();
   };
@@ -361,15 +405,11 @@ export async function createVillageScene(host: HTMLElement, options: SceneOption
   document.addEventListener("visibilitychange", visibility);
 
   return {
-    setStates(next) { states = next; drawStates(); },
+    setStates(next) { states = next; drawStates(); updateThings(); },
     setTimeOfDay(next) { timeOfDay = next; },
     walkTo(stageId) {
-      dragged = false;
-      walk = { target: indexOf(stageId), stageId };
-      if (options.reducedMotion || place === walk.target) {
-        finishWalk();
-        if (options.reducedMotion) { camera.x = player.x; camera.y = player.y; }
-      }
+      if (revealIn === null) startWalk(stageId);
+      else waitingWalk = stageId;
     },
     destroy() {
       document.removeEventListener("visibilitychange", visibility);

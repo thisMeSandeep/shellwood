@@ -1,32 +1,9 @@
-import { type Page, expect, test } from "@playwright/test";
-import { navigationStages } from "../../src/content/navigation.ts";
+import { expect, test } from "@playwright/test";
+import { village } from "../../src/content/village/place.ts";
+import { playStages, shot, start, startWith, type, watch } from "./helpers.ts";
 
-const shots = process.env.SCREENSHOTS;
-const plain = (text: string) => text.replaceAll("`", "");
-
-async function shot(page: Page, name: string) {
-  if (shots) await page.screenshot({ path: `${shots}/${test.info().project.name}-${name}.png` });
-}
-
-async function start(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start" }).click();
-  await page.getByLabel("Your name").fill("Asha");
-  await page.getByRole("button", { name: "Enter the village" }).click();
-}
-
-async function type(page: Page, command: string) {
-  await page.getByLabel("Command", { exact: true }).fill(command);
-  await page.keyboard.press("Enter");
-}
-
-test("a new player finishes the village, and progress survives a refresh", async ({ page }) => {
-  const problems: string[] = [];
-  const outside: string[] = [];
-  page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
-  page.on("pageerror", (e) => problems.push(e.message));
-  page.on("request", (r) => { if (!/^(http:\/\/localhost:4188|data:|blob:)/.test(r.url())) outside.push(r.url()); });
-
+test("a new player starts the village, and progress survives a refresh", async ({ page }) => {
+  const check = watch(page);
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
   await shot(page, "01-start");
@@ -35,84 +12,53 @@ test("a new player finishes the village, and progress survives a refresh", async
   await shot(page, "02-create");
   await page.getByRole("button", { name: "Enter the village" }).click();
   await expect(page.locator("canvas")).toBeVisible();
-  await page.waitForTimeout(500);
-  await shot(page, "03-intro");
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Let's go" }).click();
+  await playStages(page, village, village.stages.slice(0, 3), "Your password");
+  await expect(page.locator(".counts")).toContainText("290");
+  await expect(page.locator(".counts")).toContainText("115");
+  await page.reload();
+  await page.getByRole("button", { name: "Continue as Asha" }).click();
+  await expect(page.getByText("3 of 5 stages complete")).toBeVisible();
+  await expect(page.locator(".counts")).toContainText("290");
+  check();
+});
 
-  for (const [i, stage] of navigationStages.entries()) {
-    const begin = page.getByRole("button", { name: "Begin" });
-    await expect(begin).toBeEnabled({ timeout: 15_000 });
-    await expect(page.locator(".stage-card")).toContainText(stage.title);
-    await page.waitForTimeout(300);
-    await shot(page, `1${i}-map`);
-    await begin.click();
+// Continues with the points and coins that the first test ended with
+test("a player finishes the village, and the workshop opens", async ({ page }) => {
+  const check = watch(page);
+  await startWith(page, village.stages.slice(0, 3).map((s) => s.id), 290, 115);
+  await page.getByRole("button", { name: "Enter", exact: true }).click();
+  await playStages(page, village, village.stages.slice(3));
 
-    const lineCount = stage.learn.lines.length + 1;
-    for (let n = 1; n < lineCount; n++) await page.getByRole("button", { name: "Next" }).click();
-    await shot(page, `2${i}-learn`);
-    await page.getByRole("button", { name: /Try it|Start the task/ }).click();
-
-    if (stage.practice) {
-      for (const step of stage.practice.steps) {
-        await expect(page.locator(".speech")).toContainText(plain(step.instruction));
-        await type(page, step.command);
-      }
-      await page.getByRole("button", { name: "Go to the task" }).click();
-    }
-    await expect(page.locator(".speech")).toContainText(plain(stage.task.description));
-    for (const command of stage.task.solution) await type(page, command);
-    await expect(page.getByText("Task complete")).toBeVisible();
-    await expect(page.locator(".scene-world")).toHaveAttribute("data-walking", "false");
-    await shot(page, `3${i}-task`);
-    await page.getByRole("button", { name: /Go to the quiz|Finish/ }).click();
-
-    for (const question of stage.quiz) {
-      await expect(page.locator(".speech")).toContainText(plain(question.question));
-      if (i === 0 && question.id === "q1") {
-        await page.locator(".option", { hasText: "Your password" }).click();
-        await expect(page.getByText("Try again.")).toBeVisible();
-        await shot(page, "40-quiz-wrong");
-      }
-      const answer = plain(question.options[question.correctIndex]);
-      await page.locator(".option").filter({ has: page.getByText(answer, { exact: true }) }).click();
-      await page.getByRole("button", { name: "Continue" }).click();
-    }
-    await expect(page.getByRole("region", { name: "Result" })).toBeVisible();
-    await shot(page, `5${i}-result`);
-    await page.getByRole("button", { name: "Back to the village" }).click();
-  }
-
-  // The world map opens after the final stage. One wrong answer: 10 points and 5 coins less than a perfect village
+  // One wrong answer: 10 points and 5 coins less than a perfect village
   await expect(page.getByText("The village is safe, Asha.")).toBeVisible();
   await expect(page.locator(".badge").first()).toContainText("Traveller");
-  await expect.poll(() => page.locator(".world img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(480);
-  await shot(page, "59-world");
+  await page.getByRole("button", { name: "To the world map" }).click();
+  await expect(page.getByText("0 of 7 stages complete")).toBeVisible();
+  await expect.poll(() => page.locator(".world-picture").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(480);
   await expect(page.locator(".counts")).toContainText("590");
   await expect(page.locator(".counts")).toContainText("255");
   await page.reload();
   await page.getByRole("button", { name: "Continue as Asha" }).click();
   await expect(page.locator(".counts")).toContainText("590");
+  await page.getByRole("button", { name: "Village: Navigation" }).click();
   await expect(page.getByText("5 of 5 stages complete")).toBeVisible();
   await page.getByRole("button", { name: "Castle: Permissions" }).click();
   await expect(page.getByText("People cannot open the rooms they need.")).toBeVisible();
-  await page.getByRole("button", { name: "Village", exact: true }).click();
+  await page.getByRole("button", { name: "Village: Navigation" }).click();
   await page.getByRole("button", { name: "Enter", exact: true }).click();
   await expect(page.locator("canvas")).toBeVisible();
   await page.getByRole("button", { name: "Stages" }).click();
-  await expect(page.getByText("Completed, 3 of 3 stars")).toHaveCount(4);
-  await shot(page, "60-stages");
+  await expect(page.getByText("Completed, 3 of 3 stars")).toHaveCount(2);
   await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByLabel("Night").check();
-  await shot(page, "61-settings");
   await page.getByRole("button", { name: "Close" }).click();
-  await page.waitForTimeout(700);
-  await shot(page, "62-night");
-
-  expect(problems).toEqual([]);
-  expect(outside).toEqual([]);
+  await page.waitForTimeout(500);
+  await shot(page, "village-night");
+  check();
 });
 
 test("a stage can be reached and played with the keyboard only", async ({ page }) => {
@@ -133,20 +79,7 @@ test("a stage can be reached and played with the keyboard only", async ({ page }
 });
 
 test("cd walks the character to the directory's place", async ({ page }) => {
-  await start(page);
-  await page.getByRole("button", { name: "Skip" }).click();
-  // Save three finished stages, so the fourth is open
-  await page.evaluate(() => new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open("shellwood");
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const write = open.result.transaction("progress", "readwrite");
-      for (const stageId of ["nav-pwd", "nav-ls", "nav-cd"]) write.objectStore("progress").put({ stageId, stars: 1, paidRewards: ["task"] });
-      write.oncomplete = () => resolve();
-    };
-  }));
-  await page.reload();
-  await page.getByRole("button", { name: "Continue as Asha" }).click();
+  await startWith(page, ["nav-pwd", "nav-ls", "nav-cd"]);
   await page.getByRole("button", { name: "Enter", exact: true }).click();
   await page.getByRole("button", { name: "Stages" }).click();
   await page.getByRole("button", { name: /The way back/ }).click();

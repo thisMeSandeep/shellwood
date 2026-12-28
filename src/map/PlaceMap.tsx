@@ -1,8 +1,13 @@
 import { useEffect, useRef } from "react";
+import type { Layout } from "../content/placeTypes.ts";
+import type { StageStates } from "../game/progress.ts";
 import type { TimeOfDay } from "../game/timeOfDay.ts";
-import type { StageStates, VillageScene } from "./villageScene.ts";
+import type { PlaceScene } from "./placeScene.ts";
 
 interface PlaceMapProps {
+  layout: Layout;
+  reveal: string | null;
+  onReveal: () => void;
   stageStates: StageStates;
   characterId: string;
   startStageId: string | null;
@@ -16,16 +21,19 @@ interface PlaceMapProps {
 
 export function PlaceMap(props: PlaceMapProps) {
   const host = useRef<HTMLDivElement>(null);
-  const scene = useRef<VillageScene | null>(null);
+  const scene = useRef<PlaceScene | null>(null);
   const latest = useRef(props);
   latest.current = props;
 
   useEffect(() => {
     let closed = false;
     const start = async () => {
-      const { createVillageScene } = await import("./villageScene.ts");
+      const { createPlaceScene } = await import("./placeScene.ts");
       if (closed || !host.current) return;
-      const created = await createVillageScene(host.current, {
+      const created = await createPlaceScene(host.current, {
+        layout: latest.current.layout,
+        reveal: latest.current.reveal,
+        onReveal: () => latest.current.onReveal(),
         characterId: latest.current.characterId,
         startStageId: latest.current.startStageId,
         states: latest.current.stageStates,

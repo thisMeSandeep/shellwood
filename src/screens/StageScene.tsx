@@ -1,11 +1,14 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { playFootstep } from "../audio/audio.ts";
-import { MAP_HEIGHT, MAP_WIDTH } from "../content/villageLayout.ts";
-import { type DirectoryPlace, placeOf, villagePath } from "../content/villagePlaces.ts";
+import { MAP_HEIGHT, MAP_WIDTH, type Place } from "../content/placeTypes.ts";
+import { type DirectoryPlace, directoryMap } from "../map/directories.ts";
 import type { Point } from "../map/path.ts";
 import { CharacterSprite, type Row } from "../sprites/CharacterSprite.tsx";
+import { PlacePicture } from "./PlacePicture.tsx";
 
 interface Props {
+  place: Place;
+  doneIds: string[]; // finished stages, which change how the place looks
   directory: string; // the character stands here, and walks when it changes
   visit: string; // a new value moves the character at once, without walking
   showNames: boolean;
@@ -26,27 +29,29 @@ interface Pose {
 
 const MIRA_GAP = 36;
 
-function pointAt(index: number, lift = 0): Point {
-  const last = villagePath.length - 1;
-  const i = Math.min(last, Math.floor(index)), a = villagePath[i], b = villagePath[Math.min(last, i + 1)], t = Math.min(1, index - i);
+function pointOn(path: Point[], index: number, lift = 0): Point {
+  const last = path.length - 1;
+  const i = Math.min(last, Math.floor(index)), a = path[i], b = path[Math.min(last, i + 1)], t = Math.min(1, index - i);
   // Past the end of the path, the line simply continues to the right
   return { x: a.x + (b.x - a.x) * t + Math.max(0, index - last) * 2, y: a.y + (b.y - a.y) * t - lift };
 }
 
-function standing(place: DirectoryPlace): Pose {
-  const p = pointAt(place.index, place.lift);
+function standing(path: Point[], place: DirectoryPlace): Pose {
+  const p = pointOn(path, place.index, place.lift);
   return { index: place.index, lift: place.lift, mira: { x: p.x + MIRA_GAP, y: p.y }, walking: false, row: 2, miraRow: 3, frame: 0 };
 }
 
 const rowFor = (dx: number, dy: number): Row => (Math.abs(dx) > Math.abs(dy) * 0.8 ? (dx > 0 ? 2 : 3) : dy > 0 ? 0 : 1);
 const toward = (value: number, target: number, step: number) => (value < target ? Math.min(target, value + step) : Math.max(target, value - step));
 
-/** The guide and the player in the village. Changing directory in the terminal walks them to its place. */
-export function StageScene({ directory, visit, showNames, characterId, happy, children }: Props) {
+/** The guide and the player at the place. Changing directory in the terminal walks them to its place. */
+export function StageScene({ place: world, doneIds, directory, visit, showNames, characterId, happy, children }: Props) {
   const picture = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
+  const { path, placeOf } = useMemo(() => directoryMap(world), [world]);
+  const pointAt = (index: number, lift = 0) => pointOn(path, index, lift);
   const place = placeOf(directory);
-  const [pose, setPose] = useState(() => standing(place));
+  const [pose, setPose] = useState(() => standing(path, place));
   const [visited, setVisited] = useState<DirectoryPlace[]>([place]);
   const live = useRef(pose);
   const lastVisit = useRef(visit);
@@ -62,7 +67,7 @@ export function StageScene({ directory, visit, showNames, characterId, happy, ch
     const jump = visit !== lastVisit.current || matchMedia("(prefers-reduced-motion: reduce)").matches;
     setVisited((old) => (visit !== lastVisit.current ? [place] : old.includes(place) ? old : [...old, place]));
     lastVisit.current = visit;
-    if (jump) return show(standing(place));
+    if (jump) return show(standing(path, place));
     if (live.current.index === place.index && live.current.lift === place.lift && !live.current.walking) return;
 
     // Long walks are faster, so the player never waits more than about 2 seconds
@@ -85,7 +90,7 @@ export function StageScene({ directory, visit, showNames, characterId, happy, ch
       const dx = goal.x - old.mira.x, dy = goal.y - old.mira.y, distance = Math.hypot(dx, dy);
       const reach = Math.min(distance, step * 3.2);
       const mira = distance < 0.5 ? goal : { x: old.mira.x + (dx / distance) * reach, y: old.mira.y + (dy / distance) * reach };
-      if (arrived && distance < 0.5) return show(standing(place));
+      if (arrived && distance < 0.5) return show(standing(path, place));
 
       const frame = Math.floor(walked * 8) % 4;
       if (frame % 2 && frame !== stepped) playFootstep();
@@ -99,7 +104,7 @@ export function StageScene({ directory, visit, showNames, characterId, happy, ch
     };
     request = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(request);
-  }, [place, visit]);
+  }, [path, place, visit]);
 
   const scale = size.width > 1000 ? Math.max(3, Math.ceil(size.width / MAP_WIDTH)) : 2;
   const viewWidth = size.width / scale, viewHeight = size.height / scale;
@@ -122,6 +127,7 @@ export function StageScene({ directory, visit, showNames, characterId, happy, ch
           width: MAP_WIDTH * scale, height: MAP_HEIGHT * scale,
           transform: `translate3d(${-Math.round(camera.x * scale)}px, ${-Math.round(camera.y * scale)}px, 0)`,
         }}>
+          <PlacePicture layout={world.layout} doneIds={doneIds} />
           {showNames && visited.map((v) => {
             const p = pointAt(v.index, v.lift);
             return <span key={v.label} className={`place-name ${v === place && !moving ? "here" : ""}`} style={{ left: p.x * scale, top: (p.y + 6) * scale }}>{v.label}</span>;

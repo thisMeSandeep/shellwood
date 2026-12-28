@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { navigationStages } from "../../src/content/navigation.ts";
+import { places } from "../../src/content/openPlaces.ts";
 import { allChecksPass, practiceStepDone } from "../../src/game/checks.ts";
 import { createGameShell } from "../../src/shell/gameShell.ts";
 
-const files = navigationStages[0].files;
+const allStages = places.flatMap((p) => p.stages);
+const files = allStages[0].files;
 const open = (start = "/home/player") => createGameShell(files, start);
 
 describe("shell", () => {
@@ -56,14 +57,14 @@ describe("shell", () => {
 });
 
 describe("stages", () => {
-  it.each(navigationStages)("$id: the solution completes the task, and not before the last command", async (stage) => {
+  it.each(allStages)("$id: the solution completes the task, and not before the last command", async (stage) => {
     const shell = createGameShell(stage.files, stage.task.startDirectory);
     for (const [i, command] of stage.task.solution.entries()) {
       const passed = await allChecksPass(stage.task.checks, shell, await shell.run(command));
       expect(passed).toBe(i === stage.task.solution.length - 1);
     }
   });
-  it.each(navigationStages.filter((s) => s.practice))("$id: every practise step works", async (stage) => {
+  it.each(allStages.filter((s) => s.practice))("$id: every practise step works", async (stage) => {
     const shell = createGameShell(stage.files, stage.practice!.startDirectory);
     for (const step of stage.practice!.steps) expect(practiceStepDone(step.command, await shell.run(step.command))).toBe(true);
   });
@@ -71,20 +72,43 @@ describe("stages", () => {
     ["nav-ls", ["ls -A"]], ["nav-ls", ["cd ..", "ls -la village"]],
     ["nav-cd", ["cd village", "cd market"]], ["nav-cd", ["cd ~/village/market"]],
     ["nav-parent", ["cd ..", "cd well"]], ["nav-parent", ["cd", "cd village/well"]],
+    ["fs-mkdir", ["mkdir shelves", "cd shelves", "mkdir top"]], ["fs-touch", ["cd shelves", "touch saws.txt", "touch hammers.txt"]],
+    ["fs-cp", ["mkdir tools-backup", "cp tools/hammer.txt tools/drill.txt tools-backup"]], ["fs-cp", ["cp -r tools/ tools-backup"]],
+    ["fs-mv", ["cd paint", "mv brown-pant.txt brown-paint.txt", "cd ../floor", "mv saw.txt ../tools"]],
+    ["fs-rm", ["rm old-boxes/*", "rmdir old-boxes", "cd floor", "rm broken-chair.txt"]],
+    ["fs-many", ["cd floor", "mv chair.plan ../plans", "mv table.plan ../plans", "mv door.plan ../plans"]],
+    ["fs-tidy", ["mkdir finished", "mv floor/good-chair.txt finished", "mv finished/good-chair.txt finished/chair.txt", "rm rubbish/*", "rmdir rubbish", "cd floor", "mv *.plan ../plans", "cd ..", "mkdir plans-backup", "cp plans/*.plan plans-backup"]],
     ["nav-letter", ["cd ..", "cd hall", "ls", "cd archive", "ls", "ls -a"]],
   ])("%s accepts another correct solution %j", async (id, commands) => {
-    const stage = navigationStages.find((s) => s.id === id)!;
+    const stage = allStages.find((s) => s.id === id)!;
     const shell = createGameShell(stage.files, stage.task.startDirectory);
     let passed = false;
     for (const command of commands) passed = await allChecksPass(stage.task.checks, shell, await shell.run(command));
     expect(passed).toBe(true);
+  });
+  it.each([
+    ["fs-cp", ["mv tools tools-backup"]], ["fs-rm", ["rm -r old-boxes", "rm floor/*"]], ["fs-many", ["mv floor/* plans/"]],
+    ["fs-tidy", ["cp -r plans plans-backup", "mv floor/*.plan plans/", "mkdir finished", "mv floor/good-chair.txt finished/chair.txt", "rm -r rubbish"]],
+  ])("%s refuses the wrong solution %j", async (id, commands) => {
+    const stage = allStages.find((s) => s.id === id)!;
+    const shell = createGameShell(stage.files, stage.task.startDirectory);
+    for (const command of commands) expect(await allChecksPass(stage.task.checks, shell, await shell.run(command))).toBe(false);
+  });
+  it("has unique stage ids, a map point and changes that name real stages", () => {
+    expect(new Set(allStages.map((s) => s.id)).size).toBe(allStages.length);
+    for (const place of places) {
+      const ids = place.stages.map((s) => s.id);
+      expect(Object.keys(place.layout.stagePositions)).toEqual(ids);
+      expect(Object.keys(place.layout.pathCorners)).toEqual(ids);
+      for (const o of [...place.layout.objects, ...place.layout.lamps]) for (const id of [o.from, o.until]) if (id) expect(ids).toContain(id);
+    }
   });
   it("does not accept a practise command that failed", async () => {
     const shell = open("/home/player/village");
     expect(practiceStepDone("cd village", await shell.run("cd village"))).toBe(false);
   });
   it("plain ls does not reveal the hidden map", async () => {
-    const stage = navigationStages[1];
+    const stage = allStages[1];
     const shell = createGameShell(stage.files, stage.task.startDirectory);
     expect(await allChecksPass(stage.task.checks, shell, await shell.run("ls"))).toBe(false);
   });

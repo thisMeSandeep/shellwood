@@ -1,5 +1,5 @@
-import type { Stage } from "./types.ts";
-import { stagePositions } from "./villageLayout.ts";
+import type { Stage } from "../types.ts";
+import { stagePositions } from "./layout.ts";
 
 const files: Record<string, string> = {
   "/home/player/notes.txt": "Things to do: explore the village.\n",
@@ -10,7 +10,7 @@ const files: Record<string, string> = {
   "/home/player/village/well/bucket.txt": "A wooden bucket on a rope.\n",
 };
 
-export const navigationStages: Stage[] = [
+export const villageStages: Stage[] = [
   {
     id: "nav-pwd",
     title: "Where am I?",
@@ -121,7 +121,7 @@ export const navigationStages: Stage[] = [
         "You can move through several directories at once by joining the names with `/`.",
         "`cd` prints nothing when it succeeds. Use `pwd` to see where you are.",
       ],
-      example: { command: "cd village", output: "" },
+      example: { command: "cd village", output: "", endDirectory: "/home/player/village" },
     },
     practice: {
       startDirectory: "/home/player",
@@ -170,7 +170,7 @@ export const navigationStages: Stage[] = [
         "You can continue the path after it. `cd ../well` goes up one level and then into `well`.",
         "`cd` with nothing after it takes you to your home directory.",
       ],
-      example: { command: "cd ..", output: "" },
+      example: { command: "cd ..", output: "", endDirectory: "/home" },
     },
     practice: {
       startDirectory: "/home/player/village/market",

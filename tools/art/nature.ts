@@ -1,6 +1,6 @@
 import { Canvas, hash, random } from "./canvas.ts";
 import { birchTrunk } from "./small.ts";
-import { INK, bush, gold, leaf, stone, wood } from "./palette.ts";
+import { INK, bush, ember, gold, leaf, stone, wood } from "./palette.ts";
 
 interface Lobe { x: number; y: number; r: number }
 
@@ -94,7 +94,7 @@ export function shrub(ramp: string[], seed: number, flowers = false): Canvas {
     const next = random(seed + 5);
     for (let i = 0; i < 11; i++) flower(c, 9 + next() * 40, 10 + next() * 20, next() < 0.6 ? "#a9a0e8" : "#f3ecff");
   }
-  c.outline(ramp === gold ? INK : "#22331b");
+  c.outline(ramp !== bush ? INK : "#22331b");
   return c;
 }
 
@@ -121,6 +121,9 @@ export const natureImages = (): Record<string, Canvas> => ({
   "tree-gold": roundTree(gold, 23),
   "birch-green": birch(leaf, 31),
   "birch-gold": birch(gold, 47),
+  "tree-red": roundTree(ember, 61),
+  "birch-red": birch(ember, 67),
+  "bush-red": shrub(ember, 71),
   "bush-green": shrub(bush, 51),
   "bush-gold": shrub(gold, 53),
   "bush-flower": shrub(bush, 57, true),

@@ -10,7 +10,7 @@ export interface Stage {
   closingLine?: string;
   plainPrompt?: boolean; // hide the current directory from the prompt
   files: Record<string, string>;
-  learn: { lines: string[]; example?: { command: string; output: string }; recap?: { command: string; meaning: string }[] };
+  learn: { lines: string[]; example?: Example; recap?: { command: string; meaning: string }[] };
   practice?: { startDirectory: string; steps: PracticeStep[] };
   task: {
     startDirectory: string;
@@ -21,6 +21,13 @@ export interface Stage {
     solution: string[]; // used by the automated test
   };
   quiz: QuizQuestion[];
+}
+
+export interface Example {
+  command: string;
+  output: string;
+  directory?: string; // the home directory if missing
+  endDirectory?: string; // for commands that move
 }
 
 export interface PracticeStep {

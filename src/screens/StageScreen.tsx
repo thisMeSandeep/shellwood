@@ -1,17 +1,20 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { RichText } from "../app/RichText.tsx";
 import { playEffect } from "../audio/audio.ts";
+import type { Place } from "../content/placeTypes.ts";
 import type { QuizQuestion, Stage } from "../content/types.ts";
 import type { PlayerRecord } from "../database/saves.ts";
 import { allChecksPass, practiceStepDone } from "../game/checks.ts";
 import type { Attempt, RewardItem, Stars } from "../game/rewards.ts";
-import { type ShellResult, createGameShell } from "../shell/gameShell.ts";
+import { HOME, type ShellResult, createGameShell } from "../shell/gameShell.ts";
 import { Terminal, promptFor } from "../terminal/Terminal.tsx";
 import { StageScene } from "./StageScene.tsx";
 
 export interface FinishedStage { stars: Stars; items: RewardItem[]; newTitle: string | null }
 
 interface Props {
+  place: Place;
+  doneIds: string[];
   stage: Stage;
   number: number;
   player: PlayerRecord;
@@ -23,7 +26,7 @@ interface Props {
 type Step = "learn" | "practise" | "task" | "quiz" | "result";
 const stepNames: Record<Step, string> = { learn: "Learn", practise: "Practise", task: "Task", quiz: "Quiz", result: "Result" };
 
-export function StageScreen({ stage, number, player, alreadyCompleted, onFinish, onLeave }: Props) {
+export function StageScreen({ place, doneIds, stage, number, player, alreadyCompleted, onFinish, onLeave }: Props) {
   const [replay] = useState(alreadyCompleted);
   const [step, setStep] = useState<Step>("learn");
   const [line, setLine] = useState(0);
@@ -47,7 +50,7 @@ export function StageScreen({ stage, number, player, alreadyCompleted, onFinish,
   // A new shell for each part, and again after every reset
   const shell = useMemo(() => {
     void resets;
-    return createGameShell(stage.files, part === "learn" ? "/home/player" : startDirectory);
+    return createGameShell(stage.files, part === "learn" ? HOME : startDirectory);
   }, [stage, part, startDirectory, resets]);
 
   const finish = async (firstTryQuizIds: string[]) => {
@@ -111,9 +114,9 @@ export function StageScreen({ stage, number, player, alreadyCompleted, onFinish,
         <div className="terminal-output">
           <h2>{example ? "Example" : "Commands you know"}</h2>
           {example && line > 0 && <>
-            <div className="typed"><span className="prompt">{promptFor("/home/player", stage.plainPrompt)}</span> {example.command}</div>
+            <div className="typed"><span className="prompt">{promptFor(example.directory ?? HOME, stage.plainPrompt)}</span> {example.command}</div>
             {example.output && <pre>{example.output}</pre>}
-            {example.command.startsWith("cd") && <div className="typed"><span className="prompt">{promptFor(example.command === "cd .." ? "/home" : `/home/player/${example.command.slice(3)}`)}</span></div>}
+            {example.endDirectory && <div className="typed"><span className="prompt">{promptFor(example.endDirectory)}</span></div>}
           </>}
           {recap && <dl>{recap.map((r) => <div key={r.command}><dt>{r.command}</dt><dd>{r.meaning}</dd></div>)}</dl>}
         </div>
@@ -168,7 +171,7 @@ export function StageScreen({ stage, number, player, alreadyCompleted, onFinish,
         <ol aria-label="Steps">{steps.map((s) => <li key={s} aria-current={s === step ? "step" : undefined} className={steps.indexOf(s) < steps.indexOf(step) ? "done" : ""}>{stepNames[s]}</li>)}</ol>
         {(step === "practise" || step === "task") && <button className="button small" onClick={reset}>Reset files</button>}
       </header>
-      <StageScene directory={cwd ?? startDirectory} visit={`${part}-${resets}`} showNames={!stage.plainPrompt} characterId={player.characterId} happy={taskDone && step !== "quiz"}>
+      <StageScene place={place} doneIds={doneIds} directory={cwd ?? startDirectory} visit={`${part}-${resets}`} showNames={!stage.plainPrompt} characterId={player.characterId} happy={taskDone && step !== "quiz"}>
         <section className="panel dialogue speech">
           <h2>Mira</h2>
           <div aria-live="polite">{speech}</div>
@@ -231,7 +234,7 @@ function Result({ result, onContinue }: { result: FinishedStage; onContinue: () 
         </table>
       ) : <p>You already earned these rewards, so there is nothing new this time.</p>}
       {result.newTitle && <p className="new-title">New title: <strong>{result.newTitle}</strong></p>}
-      <button className="button large" autoFocus onClick={() => { playEffect(coins ? "coin" : "click"); onContinue(); }}>Back to the village</button>
+      <button className="button large" autoFocus onClick={() => { playEffect(coins ? "coin" : "click"); onContinue(); }}>Back to the map</button>
     </section>
   );
 }

@@ -4,29 +4,33 @@ import { RichText } from "../app/RichText.tsx";
 import { TopBar } from "../app/TopBar.tsx";
 import { playEffect, playFootstep } from "../audio/audio.ts";
 import { introduction } from "../content/game.ts";
-import { navigationStages } from "../content/navigation.ts";
+import type { Place } from "../content/placeTypes.ts";
 import type { PlayerRecord, SettingsChange } from "../database/saves.ts";
+import { type StageStates, isFinished } from "../game/progress.ts";
 import { PlaceMap } from "../map/PlaceMap.tsx";
-import type { StageStates } from "../map/villageScene.ts";
 import { CharacterSprite } from "../sprites/CharacterSprite.tsx";
 
 interface Props {
+  place: Place;
   player: PlayerRecord;
   states: StageStates;
   intro: boolean;
   from: string | null;
   next: string | null;
+  justDone: string | null; // the stage that was finished a moment ago
   onOpenStage: (id: string) => void;
   onWorld: () => void;
   onSettings: (settings: SettingsChange) => void;
   onReset: () => void;
 }
 
-const firstStage = navigationStages[0].id;
 const stateText = { locked: "Locked", current: "Next", completed: "Completed" };
 
-export function MapScreen({ player, states, intro, from, next, onOpenStage, onWorld, onSettings, onReset }: Props) {
+export function MapScreen({ place, player, states, intro, from, next, justDone, onOpenStage, onWorld, onSettings, onReset }: Props) {
+  const { stages } = place;
+  const firstStage = stages[0].id;
   const [introLine, setIntroLine] = useState(intro ? 0 : -1);
+  const [celebrating, setCelebrating] = useState(justDone === stages.at(-1)?.id);
   const [here, setHere] = useState(from);
   const [walk, setWalk] = useState<{ id: string; open: boolean } | null>(
     next ? { id: next, open: false } : !intro && !from ? { id: firstStage, open: false } : null,
@@ -35,7 +39,7 @@ export function MapScreen({ player, states, intro, from, next, onOpenStage, onWo
   const [mapFailed, setMapFailed] = useState(false);
 
   const choose = (id: string) => {
-    if (walk || introLine >= 0) return;
+    if (walk || introLine >= 0 || celebrating) return;
     if (states[id].state === "locked") return playEffect("locked");
     playEffect("click");
     if (here === id) return onOpenStage(id);
@@ -52,12 +56,11 @@ export function MapScreen({ player, states, intro, from, next, onOpenStage, onWo
     setWalk({ id: firstStage, open: false });
   };
 
-  const target = navigationStages.find((s) => s.id === (walk?.id ?? here)) ?? navigationStages[0];
-  const finished = navigationStages.every((s) => states[s.id].state === "completed");
+  const target = stages.find((s) => s.id === (walk?.id ?? here)) ?? stages[0];
 
   const stageList = (
     <ol className="stage-list">
-      {navigationStages.map((stage, i) => {
+      {stages.map((stage, i) => {
         const { state, stars } = states[stage.id];
         return (
           <li key={stage.id}>
@@ -75,8 +78,8 @@ export function MapScreen({ player, states, intro, from, next, onOpenStage, onWo
   return (
     <main className="map-screen">
       {mapFailed
-        ? <section className="panel map-fallback"><h1>Village: Navigation</h1><p>The map could not start in this browser. You can still play every stage from this list.</p>{stageList}</section>
-        : <PlaceMap stageStates={states} characterId={player.characterId} startStageId={from} walkToStageId={walk?.id ?? null}
+        ? <section className="panel map-fallback"><h1>{place.name}: {place.module}</h1><p>The map could not start in this browser. You can still play every stage from this list.</p>{stageList}</section>
+        : <PlaceMap layout={place.layout} reveal={justDone} onReveal={() => playEffect("unlock")} stageStates={states} characterId={player.characterId} startStageId={from} walkToStageId={walk?.id ?? null}
             timeOfDay={player.timeOfDay} onStageClick={choose} onWalkFinished={arrive} onStep={playFootstep} onFail={() => setMapFailed(true)} />}
 
       <TopBar player={player} onSettings={onSettings} onReset={onReset}>
@@ -98,10 +101,22 @@ export function MapScreen({ player, states, intro, from, next, onOpenStage, onWo
             </div>
           </div>
         </section>
+      ) : celebrating ? (
+        <section className="panel dialogue map-dialogue" aria-live="polite">
+          <span className="portrait"><CharacterSprite id="mira" scale={4} /></span>
+          <div>
+            <h2>Mira</h2>
+            <p><RichText text={place.finishedLine} name={player.name} /></p>
+            <div className="actions">
+              <button className="button" autoFocus onClick={() => { playEffect("click"); onWorld(); }}>To the world map</button>
+              <button className="button plain" onClick={() => setCelebrating(false)}>Stay here</button>
+            </div>
+          </div>
+        </section>
       ) : !mapFailed && (
         <section className="panel stage-card">
           <div>
-            <small>{finished ? "Village complete. The Workshop is coming soon." : `Village: Navigation, stage ${navigationStages.indexOf(target) + 1} of ${navigationStages.length}`}</small>
+            <small>{isFinished(place, states) ? `${place.name} complete` : `${place.name}: ${place.module}, stage ${stages.indexOf(target) + 1} of ${stages.length}`}</small>
             <h2>{target.title} <code>{target.command}</code></h2>
           </div>
           <button className="button large" disabled={Boolean(walk)} onClick={() => choose(target.id)}>
@@ -110,7 +125,7 @@ export function MapScreen({ player, states, intro, from, next, onOpenStage, onWo
         </section>
       )}
 
-      {listOpen && <Modal title="Stages in the Village" onClose={() => setListOpen(false)}>{stageList}</Modal>}
+      {listOpen && <Modal title={`Stages in the ${place.name}`} onClose={() => setListOpen(false)}>{stageList}</Modal>}
     </main>
   );
 }

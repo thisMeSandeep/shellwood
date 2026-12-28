@@ -2,7 +2,7 @@ import { Canvas, hash } from "./canvas.ts";
 import { INK, bush, orangeRoof, plaster, slateRoof, stone, tealRoof, window, wood } from "./palette.ts";
 import { flower, foliage } from "./nature.ts";
 
-interface House {
+export interface House {
   half: number; // half the roof width
   depth: number; // roof length going away from the viewer
   rise: number; // height of the gable triangle
@@ -12,9 +12,10 @@ interface House {
   chimney?: number;
 }
 
-function glowingWindow(c: Canvas, x: number, y: number, w: number, h: number, box = true): void {
+export function glowingWindow(c: Canvas, x: number, y: number, w: number, h: number, box = true, lit = true): void {
+  const panes = lit ? window : ["#3b4650", "#4d5b66", "#5f707b", "#7d8f98"];
   c.box(x - 2, y - 2, w + 4, h + 4, wood[3], INK);
-  c.rect(x, y, w, h, (px, py) => window[py - y < h * 0.3 ? 3 : px - x < w * 0.5 ? 2 : 1]);
+  c.rect(x, y, w, h, (px, py) => panes[py - y < h * 0.3 ? 3 : px - x < w * 0.5 ? 2 : 1]);
   c.rect(x + Math.floor(w / 2), y, 1, h, wood[1]);
   c.rect(x, y + Math.floor(h / 2), w, 1, wood[1]);
   if (!box) return;
@@ -23,7 +24,7 @@ function glowingWindow(c: Canvas, x: number, y: number, w: number, h: number, bo
   for (let i = 0; i < 4; i++) flower(c, x + i * (w / 3), y + h - 2 + (i % 2) * 2, i % 2 ? "#f3ecff" : "#a9a0e8");
 }
 
-function door(c: Canvas, cx: number, base: number, w: number, h: number): void {
+export function door(c: Canvas, cx: number, base: number, w: number, h: number): void {
   const x0 = Math.round(cx - w / 2);
   for (let y = base - h; y < base; y++) for (let x = x0 - 3; x < x0 + w + 3; x++) {
     const arch = (px: number, r: number) => base - h + r - Math.sqrt(Math.max(0, r * r - (px - cx + 0.5) ** 2));
@@ -39,7 +40,7 @@ function door(c: Canvas, cx: number, base: number, w: number, h: number): void {
 }
 
 /** A house seen from the front and slightly above, so both roof slopes are visible. */
-function house(o: House): Canvas {
+export function house(o: House): Canvas {
   const top = 22;
   const width = o.half * 2 + 8;
   const c = new Canvas(width, top + o.depth + o.rise + o.wall + 6);

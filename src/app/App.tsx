@@ -1,8 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { playEffect, playMapMusic, setVolumes } from "../audio/audio.ts";
-import { navigationStages } from "../content/navigation.ts";
+import { places } from "../content/openPlaces.ts";
 import { type PlayerRecord, type ProgressRecord, type SettingsChange, applyCompletion, loadSave, resetSave, saveCompletion, savePlayer, saveSettings } from "../database/saves.ts";
-import { stageStates } from "../game/progress.ts";
+import { type StageStates, stageStates } from "../game/progress.ts";
 import { type Attempt, countStars, earnedRewards, titleFor } from "../game/rewards.ts";
 import { lightAt } from "../game/timeOfDay.ts";
 import { CreatePlayer } from "../screens/CreatePlayer.tsx";
@@ -15,9 +15,10 @@ import type { FinishedStage } from "../screens/StageScreen.tsx";
 const loadStageScreen = () => import("../screens/StageScreen.tsx");
 const StageScreen = lazy(() => loadStageScreen().then((m) => ({ default: m.StageScreen })));
 
-type Screen = { name: "start" } | { name: "create" } | { name: "map"; intro: boolean; from: string | null; next: string | null } | { name: "stage"; id: string } | { name: "world"; justFinished: boolean };
+type Screen = { name: "start" } | { name: "create" } | { name: "map"; placeId: string; intro: boolean; from: string | null; next: string | null; justDone: string | null } | { name: "stage"; id: string } | { name: "world"; justFinished: string | null };
 
-const stageIds = navigationStages.map((s) => s.id);
+const allStages = places.flatMap((p) => p.stages);
+const placeOfStage = (id: string) => places.find((p) => p.stages.some((s) => s.id === id))!;
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "start" });
@@ -38,7 +39,10 @@ export function App() {
     for (const name of ["world", "village-scene"]) new Image().src = `./images/${name}.png`;
   }, []);
 
-  const states = useMemo(() => stageStates(stageIds, Object.fromEntries(progress.map((p) => [p.stageId, p.stars]))), [progress]);
+  const states = useMemo(() => {
+    const stars = Object.fromEntries(progress.map((p) => [p.stageId, p.stars]));
+    return Object.assign({}, ...places.map((p) => stageStates(p.stages.map((s) => s.id), stars))) as StageStates;
+  }, [progress]);
 
   const musicVolume = player?.musicVolume ?? 0.3, effectsVolume = player?.effectsVolume ?? 0.6, muted = player?.muted ?? false;
   useEffect(() => setVolumes(musicVolume, effectsVolume, muted), [musicVolume, effectsVolume, muted]);
@@ -57,7 +61,7 @@ export function App() {
     setPlayer(created);
     setProgress([]);
     savePlayer(created).then(() => navigator.storage?.persist?.()).catch(failSave);
-    setScreen({ name: "map", intro: true, from: null, next: null });
+    setScreen({ name: "map", placeId: "village", intro: true, from: null, next: null, justDone: null });
   };
 
   const changeSettings = (settings: SettingsChange) => {
@@ -66,7 +70,7 @@ export function App() {
   };
 
   const finishStage = async (stageId: string, attempt: Attempt): Promise<FinishedStage> => {
-    const stage = navigationStages.find((s) => s.id === stageId)!;
+    const stage = allStages.find((s) => s.id === stageId)!;
     const stars = countStars(stage, attempt), earned = earnedRewards(stage, attempt);
     const oldTitle = titleFor(player!.points);
     const inMemory = () => applyCompletion(player!, progress.find((p) => p.stageId === stageId), stageId, stars, earned);
@@ -86,15 +90,17 @@ export function App() {
     setScreen({ name: "start" });
   };
 
-  /** Back to the map. After a first completion the character walks to the next stage, or the world map opens. */
+  /** Back to the map. After a first completion the character walks to the next stage. */
   const leaveStage = (id: string, firstCompletion: boolean) => {
-    const next = firstCompletion ? stageIds[stageIds.indexOf(id) + 1] ?? null : null;
+    const place = placeOfStage(id);
+    const next = firstCompletion ? place.stages[place.stages.findIndex((s) => s.id === id) + 1]?.id ?? null : null;
     if (firstCompletion) playEffect("unlock");
-    if (firstCompletion && !next) return setScreen({ name: "world", justFinished: true });
-    setScreen({ name: "map", intro: false, from: id, next });
+    setScreen({ name: "map", placeId: place.id, intro: false, from: id, next, justDone: firstCompletion ? id : null });
   };
 
-  const lastPlace = () => {
+  /** Where the player stands when entering a place: the next stage, or the last finished one. */
+  const standingIn = (placeId: string) => {
+    const stageIds = places.find((p) => p.id === placeId)!.stages.map((s) => s.id);
     const completed = stageIds.filter((id) => states[id].state === "completed");
     return stageIds.find((id) => states[id].state === "current" && completed.length > 0) ?? completed.at(-1) ?? null;
   };
@@ -105,21 +111,21 @@ export function App() {
       {screen.name === "start" && (
         <StartScreen ready={loaded} playerName={player?.name ?? null} onStart={() => {
           playEffect("click");
-          setScreen(player ? { name: "world", justFinished: false } : { name: "create" });
+          setScreen(player ? { name: "world", justFinished: null } : { name: "create" });
         }} />
       )}
       {screen.name === "create" && <CreatePlayer onCreate={create} />}
       {screen.name === "world" && player && (
         <WorldScreen player={player} states={states} justFinished={screen.justFinished} onSettings={changeSettings} onReset={reset}
-          onEnter={() => setScreen({ name: "map", intro: false, from: lastPlace(), next: null })} />
+          onEnter={(placeId) => setScreen({ name: "map", placeId, intro: false, from: standingIn(placeId), next: null, justDone: null })} />
       )}
       {screen.name === "map" && player && (
-        <MapScreen player={player} states={states} intro={screen.intro} from={screen.from} next={screen.next}
-          onOpenStage={(id) => setScreen({ name: "stage", id })} onWorld={() => setScreen({ name: "world", justFinished: false })} onSettings={changeSettings} onReset={reset} />
+        <MapScreen key={screen.placeId} place={places.find((p) => p.id === screen.placeId)!} player={player} states={states} intro={screen.intro} from={screen.from} next={screen.next} justDone={screen.justDone}
+          onOpenStage={(id) => setScreen({ name: "stage", id })} onWorld={() => setScreen({ name: "world", justFinished: screen.justDone && screen.justDone === placeOfStage(screen.justDone).stages.at(-1)?.id ? screen.placeId : null })} onSettings={changeSettings} onReset={reset} />
       )}
       {screen.name === "stage" && player && (
         <Suspense fallback={<p className="loading">Opening the terminal…</p>}>
-          <StageScreen key={screen.id} stage={navigationStages.find((s) => s.id === screen.id)!} number={stageIds.indexOf(screen.id) + 1}
+          <StageScreen key={screen.id} place={placeOfStage(screen.id)} doneIds={progress.map((p) => p.stageId)} stage={allStages.find((s) => s.id === screen.id)!} number={placeOfStage(screen.id).stages.findIndex((s) => s.id === screen.id) + 1}
             player={player} alreadyCompleted={states[screen.id].state === "completed"}
             onFinish={(attempt) => finishStage(screen.id, attempt)} onLeave={(first) => leaveStage(screen.id, first)} />
         </Suspense>

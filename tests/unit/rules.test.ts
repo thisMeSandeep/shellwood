@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { navigationStages } from "../../src/content/navigation.ts";
-import { stageStates } from "../../src/game/progress.ts";
+import { villageStages } from "../../src/content/village/stages.ts";
+import { placeStatus, stageStates } from "../../src/game/progress.ts";
+import { places } from "../../src/content/openPlaces.ts";
 import { countStars, earnedRewards, levelFor, titleFor, unpaidRewards } from "../../src/game/rewards.ts";
 import { lightAt } from "../../src/game/timeOfDay.ts";
 
-const [normal] = navigationStages;
-const final = navigationStages.at(-1)!;
+const [normal] = villageStages;
+const final = villageStages.at(-1)!;
 const perfect = { hintsUsed: 0, firstTryQuizIds: ["q1", "q2", "q3"] };
 const sum = (items: { points: number; coins: number }[]) => [items.reduce((n, i) => n + i.points, 0), items.reduce((n, i) => n + i.coins, 0)];
 
 describe("rewards", () => {
   it("pays the full amount for a perfect village", () => {
     expect(sum(earnedRewards(normal, perfect))).toEqual([100, 40]);
-    expect(sum(navigationStages.flatMap((s) => earnedRewards(s, perfect)))).toEqual([600, 260]);
+    expect(sum(villageStages.flatMap((s) => earnedRewards(s, perfect)))).toEqual([600, 260]);
     expect([levelFor(600), titleFor(600)]).toEqual([3, "Traveller"]);
   });
   it("pays only missing items on replay", () => {
@@ -39,4 +40,13 @@ it("follows the clock", () => {
   expect(at(12).color).toEqual([255, 255, 255]);
   expect(at(18).color).toEqual([0xff, 0xc9, 0xa0]);
   expect(at(23)).toEqual(lightAt("night"));
+});
+
+it("opens a place when the place before it is finished", () => {
+  const all = (stars: Record<string, number>) => Object.assign({}, ...places.map((p) => stageStates(p.stages.map((s) => s.id), stars)));
+  const done = (count: number) => Object.fromEntries(places.slice(0, count).flatMap((p) => p.stages.map((s) => [s.id, 3])));
+  const statuses = (count: number) => [0, 1, 2].map((i) => placeStatus(places, i, all(done(count))));
+  expect(statuses(0)).toEqual(["open", "locked", "comingSoon"]);
+  expect(statuses(1)).toEqual(["open", "open", "comingSoon"]);
+  expect(statuses(2)).toEqual(["open", "open", "comingSoon"]);
 });

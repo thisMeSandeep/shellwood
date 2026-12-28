@@ -62,6 +62,17 @@ function coin(): Canvas {
   return c;
 }
 
+/** Covers a place on the world map until it can be visited. */
+function clouds(): Canvas {
+  const c = new Canvas(112, 84);
+  const puffs = [[30, 34, 22, 15], [58, 26, 26, 18], [84, 36, 20, 14], [22, 54, 19, 12], [50, 52, 28, 17], [82, 58, 24, 14], [56, 66, 26, 11]];
+  for (const [x, y, rx, ry] of puffs) c.ellipse(x, y + 3, rx, ry, "#b9cdd2");
+  for (const [x, y, rx, ry] of puffs) c.ellipse(x, y, rx, ry, "#dfeaea");
+  for (const [x, y, rx, ry] of puffs) c.ellipse(x - 3, y - 4, rx * 0.72, ry * 0.62, "#f8fbf8");
+  c.outline("#8fb0b8");
+  return c;
+}
+
 export const markerImages = (): Record<string, Canvas> => ({
   "stage-current": plate(["#b9792a", "#f0b63c", "#fdf0a8"], [tile[0], tile[2], tile[4]]),
   "stage-completed": plate(["#3c5b25", "#8bb04a", "#d3e08a"], [tile[0], tile[2], tile[4]]),
@@ -71,6 +82,7 @@ export const markerImages = (): Record<string, Canvas> => ({
   lock: lock(),
   arrow: arrow(),
   coin: coin(),
+  clouds: clouds(),
   leaf: small([".XX.", "XXx.", "Xx.."], { X: "#e3b13f", x: "#b9792a" }),
   "bird-1": small(["XX.....XX", ".XXX.XXX.", "...XXX...", "....X...."], { X: "#fff8e8" }),
   "bird-2": small(["...XXX...", ".XXXXXXX.", "XX..X..XX", "........."], { X: "#fff8e8" }),

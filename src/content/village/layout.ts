@@ -1,9 +1,7 @@
 // Positions for the Village map, in art pixels. The art builder and the game both read this file,
 // so the drawn path and the walking route can never disagree.
-import type { Point } from "../map/path.ts";
-
-export const MAP_WIDTH = 1280;
-export const MAP_HEIGHT = 800;
+import type { Point } from "../../map/path.ts";
+import type { Layout, MapObject } from "../placeTypes.ts";
 
 export const stagePositions: Record<string, Point> = {
   "nav-pwd": { x: 200, y: 668 },
@@ -13,9 +11,9 @@ export const stagePositions: Record<string, Point> = {
   "nav-letter": { x: 1070, y: 372 },
 };
 
-export const entrance: Point[] = [{ x: -30, y: 704 }, { x: 90, y: 690 }];
+const entrance: Point[] = [{ x: -30, y: 704 }, { x: 90, y: 690 }];
 
-export const pathCorners: Record<string, Point[]> = {
+const pathCorners: Record<string, Point[]> = {
   "nav-pwd": [],
   "nav-ls": [{ x: 300, y: 662 }, { x: 368, y: 612 }],
   "nav-cd": [{ x: 505, y: 575 }, { x: 590, y: 622 }],
@@ -24,17 +22,11 @@ export const pathCorners: Record<string, Point[]> = {
 };
 
 /** The road to the next place. It joins the main path near the well. */
-export const exitPath: Point[] = [
+const exitPath: Point[] = [
   { x: 911, y: 446 }, { x: 880, y: 372 }, { x: 800, y: 320 }, { x: 762, y: 262 }, { x: 760, y: 190 },
 ];
 
-export interface MapObject {
-  image: string;
-  x: number; // centre of the bottom edge
-  y: number;
-}
-
-export const objects: MapObject[] = [
+const objects: MapObject[] = [
   { image: "cottage", x: 190, y: 622 },
   { image: "cabin", x: 372, y: 432 },
   { image: "oak", x: 578, y: 508 },
@@ -99,7 +91,7 @@ export const objects: MapObject[] = [
 ];
 
 /** Places that glow at night. */
-export const lamps = [
+const lamps = [
   ...objects.filter((o) => o.image === "lamp").map((o) => ({ x: o.x - 8, y: o.y - 44, radius: 78 })),
   // House windows
   { x: 146, y: 588, radius: 34 }, { x: 234, y: 588, radius: 34 }, { x: 190, y: 540, radius: 30 },
@@ -108,10 +100,17 @@ export const lamps = [
   { x: 650, y: 580, radius: 44 }, { x: 742, y: 580, radius: 44 },
 ];
 
-export const chimneys: Point[] = [{ x: 246, y: 446 }, { x: 420, y: 284 }];
+const chimneys: Point[] = [{ x: 246, y: 446 }, { x: 420, y: 284 }];
 
 /** Lower edge of the lake at a given x. */
 export function shoreline(x: number): number {
   const base = 236 - x * 0.06 + Math.sin(x / 62) * 16 + Math.sin(x / 23) * 5;
   return x > 800 ? base - (x - 800) * 2.1 : base;
 }
+
+const glints = Array.from({ length: 34 }, (_, i) => {
+  const x = (i * 197) % 880;
+  return { x, y: 14 + ((i * 61) % Math.max(20, shoreline(x) - 40)) };
+}).filter((p) => Math.abs(p.x - 760) > 40 && p.y < shoreline(p.x) - 18);
+
+export const villageLayout: Layout = { ground: "village", entrance, stagePositions, pathCorners, exitPath, objects, lamps, chimneys, glints };
