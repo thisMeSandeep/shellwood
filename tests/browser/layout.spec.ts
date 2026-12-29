@@ -66,3 +66,12 @@ test("reduced motion moves the character without walking", async ({ page }) => {
   await page.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByRole("button", { name: "Begin" })).toBeEnabled({ timeout: 1000 });
 });
+
+test("the form for a new player is in the center", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).click();
+  const form = (await page.locator(".create").boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(Math.abs(form.x + form.width / 2 - width / 2)).toBeLessThan(10);
+  expect(Math.abs(form.y + form.height / 2 - height / 2)).toBeLessThan(10);
+});
