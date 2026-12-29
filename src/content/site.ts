@@ -6,6 +6,8 @@ export const site = {
   background: "#17282c",
 };
 
+export const author = { handle: "@DevSandeepSingh", url: "https://x.com/DevSandeepSingh" };
+
 export const about = {
   title: "What is Shellwood?",
   lines: [

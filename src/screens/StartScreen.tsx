@@ -1,6 +1,6 @@
 import { install, update, useAppStatus } from "../app/pwa.ts";
 import { GAME_NAME, GAME_TAGLINE } from "../content/game.ts";
-import { about, guides } from "../content/site.ts";
+import { about, author, guides } from "../content/site.ts";
 import { worldPlaces } from "../content/places.ts";
 import { CharacterSprite } from "../sprites/CharacterSprite.tsx";
 
@@ -17,6 +17,7 @@ export function StartScreen({ ready, playerName, onStart, onStory }: Props) {
   return (
     <main className="start">
       <div className="start-scene">
+        <a className="start-author" href={author.url} target="_blank" rel="noopener">Made by {author.handle} on X</a>
         <div className="start-title">
           <h1>{GAME_NAME}</h1>
           <p>{GAME_TAGLINE}</p>
